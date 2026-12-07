@@ -91,7 +91,7 @@ onMounted(() => { if (code.value) lookup() })
 .join { max-width: 760px; margin: 0 auto; padding: 32px 20px; display: flex; flex-direction: column; align-items: center; gap: 18px; text-align: center }
 h1 { color: var(--green); font-size: 44px; margin: 0 }
 .step { display: flex; flex-direction: column; align-items: center; gap: 16px }
-.code { font: 600 34px/1 Fredoka, system-ui; letter-spacing: 8px; text-align: center; width: 260px; padding: 12px; border: 3px solid var(--line); border-radius: 14px; background: var(--paper); color: var(--ink); text-transform: uppercase }
+.code { font: 600 34px/1 Fredoka, system-ui; letter-spacing: 8px; text-align: center; width: 260px; padding: 12px; border: 3px solid var(--line); border-radius: 14px; background: var(--field); color: var(--ink); text-transform: uppercase }
 .people { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 14px; width: 100% }
 .person { background: var(--card); border-radius: 18px; padding: 16px 8px; box-shadow: 0 4px 0 var(--line); display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 20px; min-width: 130px }
 .av { font-size: 54px; line-height: 1 }

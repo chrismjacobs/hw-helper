@@ -3,11 +3,13 @@
   color-scheme: light;
   --bg: #f6f2e6; --paper: #fffdf6; --ink: #22302a; --soft: #5d6b63; --green: #2f7d5a; --deep: #1d5a3f;
   --line: #b9dcc9; --star: #ff9a1f; --stroke: #e8770e; --red: #c8463a; --card: #ffffff; --outline: #d9d3c4;
+  /* Text fields: separate from --paper (the 田字格 colour, which a parent may keep light in dark mode). */
+  --field: #fffdf6;
 }
 :root[data-theme=dark] {
   color-scheme: dark;
   --bg: #0f1f18; --ink: #eef3ea; --soft: #a9bdb0; --green: #5cc08f; --deep: #2a6b4c; --line: #2f5a45;
-  --red: #ff7a6b; --card: #1b3326;
+  --red: #ff7a6b; --card: #1b3326; --field: #10261b;
 }
 * { box-sizing: border-box; min-width: 0 }
 html, body { margin: 0 }
@@ -47,7 +49,7 @@ a { color: var(--green) }
 .admin nav.top a.router-link-exact-active { background: var(--green); color: #fff }
 .admin label { display: flex; flex-direction: column; gap: 4px; font-size: 15px; color: var(--soft) }
 .admin input, .admin select, .admin textarea {
-  font: inherit; color: var(--ink); background: var(--paper); border: 2px solid var(--line); border-radius: 10px; padding: 8px 10px; min-height: 44px;
+  font: inherit; color: var(--ink); background: var(--field); border: 2px solid var(--line); border-radius: 10px; padding: 8px 10px; min-height: 44px;
 }
 .admin input.zh, .admin .zh input { font-family: "LXGW WenKai TC", "PingFang TC", serif }
 .admin table { border-collapse: collapse; width: 100%; background: var(--card); border-radius: 12px; overflow: hidden }

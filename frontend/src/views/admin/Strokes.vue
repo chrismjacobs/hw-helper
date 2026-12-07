@@ -82,7 +82,7 @@ onMounted(load)
 
 <style scoped>
 .chars { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px }
-.ch { width: 52px; height: 52px; font-size: 28px; border-radius: 10px; background: var(--paper); box-shadow: 0 2px 0 var(--line) }
+.ch { width: 52px; height: 52px; font-size: 28px; border-radius: 10px; background: var(--field); box-shadow: 0 2px 0 var(--line) }
 .ch.on { background: var(--stroke); color: #fff }
 .editor { display: flex; flex-direction: column; gap: 10px; margin-bottom: 14px }
 </style>

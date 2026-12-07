@@ -88,8 +88,8 @@ label.check { flex-direction: row; align-items: center; gap: 10px; color: var(--
 label.check input { width: 24px; height: 24px; flex: none }
 .off { opacity: .5 }
 .colors { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px }
-input[type=color] { width: 100%; height: 44px; border: 2px solid var(--line); border-radius: 10px; padding: 2px; background: var(--paper) }
-select, input[type=number] { font: inherit; color: var(--ink); background: var(--paper); border: 2px solid var(--line); border-radius: 10px; padding: 8px; min-height: 44px }
+input[type=color] { width: 100%; height: 44px; border: 2px solid var(--line); border-radius: 10px; padding: 2px; background: var(--field) }
+select, input[type=number] { font: inherit; color: var(--ink); background: var(--field); border: 2px solid var(--line); border-radius: 10px; padding: 8px; min-height: 44px }
 .sw { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 6px; border: 3px solid }
 .sw i { width: 8px; height: 8px; border-radius: 50% }
 </style>

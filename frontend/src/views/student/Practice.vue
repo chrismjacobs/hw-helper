@@ -15,11 +15,12 @@ const router = useRouter()
 
 const set = computed(() => offline.bundle?.sets.find((s) => String(s.id) === props.setId))
 const testOnly = computed(() => !!offline.bundle?.settings?.test_only)
-// Test mode: no stroke hints and no faint outline, whatever the other settings say.
+// Test mode: no faint outline, whatever the other settings say. Stroke hints still follow
+// hint_after_misses, so a child who is stuck on one stroke can get past it (slips still count).
 const settings = computed(() => {
   const s = offline.bundle?.settings
   if (!s || !s.test_only) return s
-  return { ...s, hint_after_misses: 0, write_mode: { ...s.write_mode, faint_outline: false } }
+  return { ...s, write_mode: { ...s.write_mode, faint_outline: false } }
 })
 const startMode = () => (testOnly.value ? 'write' : 'watch')
 const items = computed(() => set.value?.items || [])
@@ -227,7 +228,7 @@ function maskWord(w) {
         </div>
         <p v-for="(n, i) in notices" :key="i" class="notice zh">🇹🇼 {{ n }}</p>
 
-        <ModeSteps :mode="mode" :write-locked="writeLocked" :test-only="testOnly"@select="(m) => { snd.tick(); board?.cancel(); setMode(m) }" />
+        <ModeSteps :mode="mode" :write-locked="writeLocked" :test-only="testOnly" @select="(m) => { snd.tick(); board?.cancel(); setMode(m) }" />
         <div class="bar" aria-hidden="true"><i :style="{ width: (mode === 'watch' ? 0 : done / total * 100) + '%' }"></i></div>
         <div class="msg zh" :class="{ bad }" aria-live="polite">{{ msg }}</div>
         <StarBar :stars="stars" />

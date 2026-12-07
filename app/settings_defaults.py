@@ -9,7 +9,7 @@ DEFAULT_SETTINGS = {
     "write_mode": {"show_meaning": True, "faint_outline": False},
     "stars": {"three": 0, "two_max_slips_per_char": 3},
     "unlock_write_after_trace": False,
-    "test_only": False,  # pure test: 寫 only, no 看/描, no hints, no faint outline
+    "test_only": False,  # pure test: 寫 only, no 看/描, no faint outline (hints follow hint_after_misses)
     "sound": True,
     "handedness": "right",  # right: boards left, coach right · left: mirrored
 }

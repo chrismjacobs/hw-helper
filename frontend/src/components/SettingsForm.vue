@@ -45,8 +45,8 @@ if (!s.colors.accent) s.colors.accent = '#2f7d5a'
           <option value="test">Test — strict, like a real test</option>
         </select>
       </label>
-      <label :class="{ off: s.test_only }">Show a hint after this many misses on one stroke (0 = never){{ s.test_only ? ' · off in test mode' : '' }}
-        <input v-model.number="s.hint_after_misses" type="number" min="0" max="10" :disabled="s.test_only">
+      <label>Show a hint after this many misses on one stroke (0 = never). Also applies in test mode.
+        <input v-model.number="s.hint_after_misses" type="number" min="0" max="10">
       </label>
       <label>3 stars: at most this many slips per character in 寫
         <input v-model.number="s.stars.three" type="number" min="0" max="20">
@@ -68,7 +68,7 @@ if (!s.colors.accent) s.colors.accent = '#2f7d5a'
 
     <fieldset>
       <legend>Test mode 測驗</legend>
-      <label class="check"><input v-model="s.test_only" type="checkbox"> <span><b>Pure test:</b> only 寫 from memory. 看 Watch and 描 Trace are turned off, and so are stroke hints and the faint outline.</span></label>
+      <label class="check"><input v-model="s.test_only" type="checkbox"> <span><b>Pure test:</b> only 寫 from memory. 看 Watch, 描 Trace and the faint outline are turned off. The stroke hint (below, under Accuracy) still flashes after the set number of misses, so your child can't get stuck; set it to 0 for no help at all.</span></label>
     </fieldset>
 
     <fieldset>

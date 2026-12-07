@@ -27,8 +27,13 @@ async function tryPin(p) {
 }
 
 async function save() {
-  await saveSettingsOnDevice(draft.value, pin.value)
-  router.push('/')
+  error.value = ''
+  try {
+    await saveSettingsOnDevice(draft.value, pin.value)
+    router.push('/')
+  } catch (e) {
+    error.value = `Could not save: ${e.message}`
+  }
 }
 
 async function signOut() {
@@ -61,6 +66,7 @@ async function signOut() {
         <router-link to="/" class="pill">Cancel</router-link>
         <button class="pill danger" @click="signOut">Sign this child out</button>
       </div>
+      <p v-if="error" class="error">{{ error }}</p>
       <p class="muted">Changes apply on this iPad now and sync to the server when online.</p>
     </template>
   </div>

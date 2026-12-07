@@ -7,9 +7,10 @@ Newest last. See CLAUDE.md for the original brief.
 - **Flask-SQLAlchemy + Flask-Migrate** wrap SQLAlchemy 2.x and Alembic. JSON columns are `JSON` with a
   `JSONB` variant on Postgres; attempt ids use the portable `Uuid` type. Local dev and tests run on
   SQLite (`DATABASE_URL` empty or unset); production uses Neon Postgres via psycopg 3.
-- **Local Neon untouched.** `.env`'s `DATABASE_URL` points at the Neon project's default `neondb`.
-  Per the brief, create a separate database (e.g. `shengzi`) in that project and point `DATABASE_URL`
-  at it before running `flask db upgrade`.
+- **Local dev database.** Use `DATABASE_URL=sqlite` for the local SQLite file. An empty value is not
+  safe: PowerShell's `$env:DATABASE_URL=""` deletes the variable, so `.env`'s Neon URL loads (this
+  happened once during the first build; the app's tables were created in the `neondb` that `.env`
+  then pointed to, which turned out to be the wrong address).
 - **Diff-applied set edits.** `PUT /api/sets/<id>` takes the whole nested set but updates rows by id,
   creates rows without an id and deletes missing ones, so item/word ids (which attempts reference)
   stay stable. The same code path serves the editor, the seed loader and the scan review.
@@ -41,3 +42,24 @@ Newest last. See CLAUDE.md for the original brief.
   more characters (and optionally paste corrected stroke JSON) on the Stroke notes page.
 - **Adult accounts** are created with `flask create-adult`; self-registration exists only when
   `INVITE_CODE` is set.
+
+## 2026-12-07 — left-handed layout
+
+- New setting `handedness` (`right` default | `left`). In landscape, `left` mirrors the practice
+  screen (writing boxes on the right, coach panel on the left) so a left-handed child's hand does
+  not cover the coach panel. Portrait is unchanged (boxes above the coach panel). Parents set it on
+  the parent site or behind the parent PIN on the iPad.
+
+## 2026-12-07 — meaning suggestions
+
+- **CC-CEDICT first, OpenAI fallback.** `POST /api/meaning {text, char?, zhuyin?}` looks the character
+  or word up in a trimmed CC-CEDICT (`app/data/cedict.tsv.gz`, ~2.5 MB, built by
+  `scripts/build_cedict.py`; glosses cut to 1–2 everyday senses). The zhuyin picks the entry for
+  polyphones (著 ㄓㄠˊ vs ㄓㄨˋ). Only if the dictionary has nothing and `OPENAI_API_KEY` is set does it
+  ask OpenAI (`OPENAI_MODEL`, default `gpt-4o-mini`). The owner chose OpenAI for this; worksheet scans
+  still use the Claude API (`ANTHROPIC_API_KEY`). 33 of the 36 seed words are in CC-CEDICT.
+- **Licence:** CC BY-SA 4.0. The set editor shows the credit line; `app/data/README.md` records the
+  changes. Share-alike applies to the dictionary file, not the app code or users' sets.
+- **Editor refresh rule:** when a character or word changes, zhuyin is always re-suggested; the
+  meaning is filled if empty or still the previous suggestion, so a meaning typed by hand is kept.
+  Opening an existing set changes nothing.

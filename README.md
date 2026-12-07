@@ -28,8 +28,9 @@ Needs Python 3.12 (3.10+ works) and **Node 20+** (Vite 5 does not run on Node 14
 python -m venv .venv && .venv/Scripts/pip install -r requirements.txt   # (bin/ on macOS/Linux)
 cd frontend && npm install && npm run build && cd ..
 
-# Use local SQLite instead of Neon while developing:
-set DATABASE_URL=            # PowerShell: $env:DATABASE_URL=""
+# Use local SQLite instead of Neon while developing (do NOT use an empty value:
+# PowerShell's $env:DATABASE_URL="" deletes the variable and .env's Neon URL is used):
+set DATABASE_URL=sqlite      # PowerShell: $env:DATABASE_URL="sqlite"
 set FLASK_APP=wsgi
 flask db upgrade
 flask create-adult you@example.com
@@ -48,7 +49,8 @@ Tests: `pip install pytest && python -m pytest`.
 1. In the existing Neon project create a **new database** (e.g. `shengzi`). Set `DATABASE_URL` to it;
    the current `.env` value points at the shared default `neondb`.
 2. Push this folder as its own Git repo and create the service from `render.yaml`.
-   Set `DATABASE_URL`, and optionally `S3_BUCKET`/`AWS_*` and `ANTHROPIC_API_KEY` (needed for scans).
+   Set `DATABASE_URL`, and optionally `S3_BUCKET`/`AWS_*` and `ANTHROPIC_API_KEY` (needed for scans) and
+   `OPENAI_API_KEY` (meanings for words not in the built-in CC-CEDICT dictionary; `OPENAI_MODEL` optional).
 3. The start command runs `flask db upgrade`. Then in the Render shell run `flask create-adult …`.
 
 ## Using it on the iPad

@@ -140,9 +140,11 @@ export async function recordAttempt({ targetType, targetId, mode, mistakes, star
 
 // Parent changed settings on the device (PIN already checked locally).
 export async function saveSettingsOnDevice(settings, parentPin) {
-  offline.bundle = { ...offline.bundle, settings }
+  // Plain copy: IndexedDB cannot store Vue's reactive proxies (DataCloneError).
+  const plain = JSON.parse(JSON.stringify(settings))
+  offline.bundle = { ...offline.bundle, settings: plain }
   await idb.kvSet('bundle', JSON.parse(JSON.stringify(offline.bundle)))
-  await idb.kvSet('pendingSettings', { settings, parent_pin: parentPin })
+  await idb.kvSet('pendingSettings', { settings: plain, parent_pin: parentPin })
   sync()
 }
 

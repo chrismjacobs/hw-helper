@@ -10,6 +10,7 @@ DEFAULT_SETTINGS = {
     "stars": {"three": 0, "two_max_slips_per_char": 3},
     "unlock_write_after_trace": False,
     "sound": True,
+    "handedness": "right",  # right: boards left, coach right · left: mirrored
 }
 
 _HEX = set("0123456789abcdefABCDEF")
@@ -48,4 +49,6 @@ def merge_settings(base: dict | None, update: dict | None = None) -> dict:
         for k in ("unlock_write_after_trace", "sound"):
             if isinstance(src.get(k), bool):
                 out[k] = src[k]
+        if src.get("handedness") in ("right", "left"):
+            out["handedness"] = src["handedness"]
     return out

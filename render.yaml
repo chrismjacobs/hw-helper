@@ -26,7 +26,11 @@ services:
         sync: false
       - key: AWS_S3_REGION
         sync: false
-      - key: ANTHROPIC_API_KEY
+      - key: ANTHROPIC_API_KEY # worksheet scans
+        sync: false
+      - key: OPENAI_API_KEY # optional: meanings for words not in CC-CEDICT
+        sync: false
+      - key: OPENAI_MODEL # optional: defaults to gpt-4o-mini
         sync: false
       - key: INVITE_CODE # optional: lets other parents/teachers self-register
         sync: false

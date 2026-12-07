@@ -191,8 +191,8 @@ function maskWord(w) {
       </button>
     </nav>
 
-    <main>
-      <div>
+    <main :class="{ lefty: settings?.handedness === 'left' }">
+      <div class="writing">
         <div class="stage zh">{{ mode === 'watch' ? '看一看 · Watch' : mode === 'trace' ? '描一描 · Trace' : '寫一寫 · From memory' }}</div>
         <WordBoard ref="board" :key="targetKey" :chars="chars" :settings="settings" :loader="loader" />
       </div>
@@ -224,7 +224,7 @@ function maskWord(w) {
         <div class="words zh">
           <template v-if="view === 'char'">
             <div v-for="w in item.words" :key="w.id" class="word">
-              <div class="w"><template v-for="(x, i) in maskWord(w)" :key="i"><b v-if="x.target && hideAnswer" class="q">？</b><b v-else-if="x.target">{{ x.c }}</b><span v-else>{{ x.c }}</span></template></div>
+              <div class="w"><span v-for="(x, i) in maskWord(w)" :key="i"><b v-if="x.target && hideAnswer" class="q">？</b><b v-else-if="x.target">{{ x.c }}</b><template v-else>{{ x.c }}</template></span></div>
               <div><div class="p">{{ w.zhuyin.join(' ') }}</div><div class="t">{{ w.meaning }}</div></div>
             </div>
           </template>
@@ -283,5 +283,11 @@ button.word[aria-current=true] { outline: 3px solid var(--green) }
 .p.big { font-size: 18px; color: var(--ink) }
 .t { font-size: 16px }
 .ws { margin-left: auto }
-@media (max-width: 820px) { main { grid-template-columns: minmax(0, 1fr) } }
+/* Left-handed: mirror the layout so the writing hand does not cover the coach panel. */
+main.lefty { grid-template-columns: minmax(280px, 1fr) minmax(0, 1.25fr) }
+main.lefty .writing { order: 2 }
+@media (max-width: 820px) {
+  main, main.lefty { grid-template-columns: minmax(0, 1fr) }
+  main.lefty .writing { order: 0 }
+}
 </style>

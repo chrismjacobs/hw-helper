@@ -10,7 +10,9 @@ load_dotenv(ROOT / ".env")  # never overrides variables already set in the envir
 
 def _db_url() -> str:
     url = os.environ.get("DATABASE_URL", "").strip()
-    if not url:
+    # DATABASE_URL=sqlite selects the local dev database explicitly. (An "empty" value is not
+    # reliable: PowerShell's $env:X = "" deletes the variable, so .env's Neon URL would load.)
+    if not url or url.lower() == "sqlite":
         return f"sqlite:///{ROOT / 'instance' / 'dev.sqlite'}"
     # Use the psycopg 3 driver for Postgres URLs.
     for prefix in ("postgres://", "postgresql://"):
@@ -37,4 +39,6 @@ class Config:
     S3_BUCKET = os.environ.get("S3_BUCKET") or os.environ.get("AWS_S3_BUCKET")
     S3_REGION = os.environ.get("AWS_S3_REGION") or os.environ.get("AWS_REGION")
     ANTHROPIC_MODEL = os.environ.get("ANTHROPIC_MODEL", "claude-opus-5-5")
+    # Meaning fallback for words not in CC-CEDICT (only used when OPENAI_API_KEY is set).
+    OPENAI_MODEL = os.environ.get("OPENAI_MODEL", "gpt-4o-mini")
     INVITE_CODE = os.environ.get("INVITE_CODE")  # adult self-registration only when set

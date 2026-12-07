@@ -105,8 +105,12 @@ def test_full_flow(app, adult):
 
     # On-device settings need the parent PIN.
     assert kid.put("/api/student/settings", json={"parent_pin": "0000", "settings": {}}).status_code == 403
-    r = kid.put("/api/student/settings", json={"parent_pin": "2468", "settings": {"strictness": "test", "colors": {"stroke": "#123456", "paper": "javascript:"}}})
+    assert bundle["settings"]["handedness"] == "right"
+    r = kid.put("/api/student/settings", json={"parent_pin": "2468", "settings": {"strictness": "test", "handedness": "left", "colors": {"stroke": "#123456", "paper": "javascript:"}}})
     assert r.json["settings"]["strictness"] == "test" and r.json["settings"]["colors"]["stroke"] == "#123456"
+    assert r.json["settings"]["handedness"] == "left"
+    r = kid.put("/api/student/settings", json={"parent_pin": "2468", "settings": {"handedness": "both"}})
+    assert r.json["settings"]["handedness"] == "left"  # invalid value ignored
     assert r.json["settings"]["colors"]["paper"] == "#fffdf6"
 
 
@@ -138,6 +142,32 @@ def test_zhuyin_and_validation(adult):
     r = adult.post("/api/sets", json={"title": "auto", "items": [{"char": "國", "words": [{"word": "國家"}]}]})
     assert r.json["set"]["items"][0]["zhuyin"] == "ㄍㄨㄛˊ"
     assert r.json["set"]["items"][0]["words"][0]["zhuyin"] == ["ㄍㄨㄛˊ", "ㄐㄧㄚ"]
+
+
+def test_meaning_suggestions(adult, monkeypatch):
+    from app import meanings
+
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    r = adult.post("/api/meaning", json={"text": "國"}).json
+    assert r["source"] == "cedict" and r["meaning"].startswith("country")
+    # Polyphones: the reading picks the entry.
+    zhao = adult.post("/api/meaning", json={"text": "著", "zhuyin": "ㄓㄠˊ"}).json["meaning"]
+    zhu = adult.post("/api/meaning", json={"text": "著", "zhuyin": "ㄓㄨˋ"}).json["meaning"]
+    assert zhao != zhu
+    assert adult.post("/api/meaning", json={"text": "毯子", "char": "毯", "zhuyin": ["ㄊㄢˇ", "˙ㄗ"]}).json["meaning"] == "blanket"
+    # Not in the dictionary and no key: empty, no error.
+    assert adult.post("/api/meaning", json={"text": "暖酒", "char": "暖"}).json == {"meaning": "", "source": None}
+    # With a key the AI fallback is used (stubbed here).
+    monkeypatch.setenv("OPENAI_API_KEY", "test")
+    monkeypatch.setattr(meanings, "_ai", lambda text, char, zy: "warm wine")
+    assert adult.post("/api/meaning", json={"text": "暖酒", "char": "暖"}).json == {"meaning": "warm wine", "source": "ai"}
+
+    def broken(*a):
+        raise meanings.MeaningUnavailable("OPENAI_API_KEY is invalid.")
+    monkeypatch.setattr(meanings, "_ai", broken)
+    r = adult.post("/api/meaning", json={"text": "於今", "char": "於"})
+    assert r.status_code == 503 and "invalid" in r.json["message"]
+    assert adult.post("/api/meaning", json={"text": "abc"}).status_code == 400
 
 
 def test_frontend_served(app):

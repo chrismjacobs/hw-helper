@@ -55,6 +55,16 @@ const colorKeys = [['stroke', 'Stroke animation'], ['outline', 'Outline (trace)'
     </fieldset>
 
     <fieldset>
+      <legend>Layout 版面</legend>
+      <label>Writing hand (landscape iPad)
+        <select v-model="s.handedness">
+          <option value="right">Right-handed: writing boxes on the left</option>
+          <option value="left">Left-handed: writing boxes on the right</option>
+        </select>
+      </label>
+    </fieldset>
+
+    <fieldset>
       <legend>寫 mode and other</legend>
       <label class="check"><input v-model="s.write_mode.show_meaning" type="checkbox"> Show the English meaning in 寫 mode</label>
       <label class="check"><input v-model="s.write_mode.faint_outline" type="checkbox"> Show a very faint outline in 寫 mode</label>

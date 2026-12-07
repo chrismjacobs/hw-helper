@@ -8,6 +8,7 @@ from sqlalchemy import or_
 
 from ..content_io import apply_set, create_set, item_out, set_out, word_out, _clean_item, _clean_word
 from ..extensions import db
+from ..meanings import MeaningUnavailable, suggest_meaning
 from ..models import CharOverride, Deck, DeckAssignment, DeckSet, Group, ItemWord, SetItem, VocabSet, utcnow
 from ..security import adult_required, current_adult
 from ..strokes import is_hanzi, stroke_data
@@ -299,3 +300,20 @@ def strokes(char):
 def zhuyin():
     t = text(body(), "text", 40, required=True)
     return jsonify(chars=suggest(t))
+
+
+@bp.post("/meaning")
+@adult_required
+def meaning():
+    """Suggest an English meaning for a character, or a word (with its main char): CC-CEDICT, then AI."""
+    data = body()
+    t = text(data, "text", 8, required=True)
+    char = text(data, "char", 2)
+    zy = data.get("zhuyin") or ""
+    zy = " ".join(str(z) for z in zy) if isinstance(zy, list) else str(zy)
+    if not all(is_hanzi(c) for c in t) or (char and not is_hanzi(char)):
+        abort(400, "Enter Chinese characters only.")
+    try:
+        return jsonify(suggest_meaning(t, char, zy[:80].strip()))
+    except MeaningUnavailable as e:
+        abort(503, str(e))

@@ -30,16 +30,55 @@ async function suggest(text) {
   return r.chars.map((c) => c.zhuyin)
 }
 
-async function onChar(item) {
-  item.char = [...item.char.trim()].slice(-1).join('')
-  if (isHanzi(item.char) && !item.zhuyin) item.zhuyin = (await suggest(item.char))[0]
+// Meaning suggestions: CC-CEDICT first, then AI (if the server has a key). Turned off for the rest of
+// the page if the AI fallback reports an error, so a bad key doesn't slow every box down.
+const meaningOff = ref('')
+
+// When a character/word changes: always re-suggest zhuyin (the old one belongs to the old text), and
+// fill the meaning if it is empty or still the previous suggestion. A meaning typed by hand is kept.
+// `_text` / `_autoMeaning` remember what was last suggested; replies for text that has since changed
+// are dropped. (These underscore fields are not sent when saving.)
+async function refresh(obj, textKey, char) {
+  const t = obj[textKey]
+  if (obj._text === t) return
+  const prevAuto = obj._autoMeaning
+  obj._text = t
+  const zy = await suggest(t)
+  if (obj._text !== t) return
+  obj.zhuyin = textKey === 'char' ? zy[0] : zy
+  if (meaningOff.value || (obj.meaning && obj.meaning !== prevAuto)) return
+  obj._busy = true
+  try {
+    const r = await post('/meaning', { text: t, char, zhuyin: zy })
+    if (obj._text === t && (!obj.meaning || obj.meaning === prevAuto)) {
+      obj.meaning = r.meaning || ''
+      obj._autoMeaning = r.meaning || ''
+    }
+  } catch (e) {
+    if (e.status === 503) meaningOff.value = e.message
+  } finally {
+    obj._busy = false
+  }
 }
 
-async function onWord(w) {
+async function onChar(item) {
+  item.char = [...item.char.trim()].slice(-1).join('')
+  if (isHanzi(item.char)) await refresh(item, 'char', '')
+}
+
+async function onWord(w, item) {
   w.word = w.word.trim()
   const chars = [...w.word]
-  if (!chars.length || !chars.every(isHanzi)) return
-  if (w.zhuyin.length !== chars.length || w.zhuyin.some((z) => !z)) w.zhuyin = await suggest(w.word)
+  if (chars.length && chars.every(isHanzi)) await refresh(w, 'word', isHanzi(item.char) ? item.char : '')
+}
+
+// Loaded items count as already suggested for their current text, so opening a set changes nothing.
+function markLoaded(set) {
+  for (const i of set.items || []) {
+    i._text = i.char
+    for (const w of i.words || []) w._text = w.word
+  }
+  return set
 }
 
 function move(list, i, d) {
@@ -74,7 +113,7 @@ async function save() {
   try {
     const r = props.id ? await put(`/sets/${props.id}`, payload) : await post('/sets', payload)
     msg.value = 'Saved ✓'
-    s.value = r.set // carries the new item/word ids, so later saves update in place
+    s.value = markLoaded(r.set) // carries the new item/word ids, so later saves update in place
     if (!props.id) router.replace(`/admin/sets/${r.set.id}`)
   } catch (e) {
     error.value = e.message
@@ -85,10 +124,10 @@ async function save() {
 
 onMounted(async () => {
   if (props.id) {
-    s.value = (await get(`/sets/${props.id}`)).set
+    s.value = markLoaded((await get(`/sets/${props.id}`)).set)
   } else if (route.query.fromScan) {
     const scan = (await get(`/scans/${route.query.fromScan}`)).scan
-    s.value = fromScan(scan.extracted || {})
+    s.value = markLoaded(fromScan(scan.extracted || {}))
   } else {
     s.value = { title: '', unit: null, shared: false, items: [blankItem()] }
   }
@@ -118,7 +157,7 @@ onMounted(async () => {
             <input v-model="item.zhuyin" class="zh" :list="'zy-' + item.char" style="width:120px" :disabled="readOnly">
             <datalist :id="'zy-' + item.char"><option v-for="o in options[item.char] || []" :key="o" :value="o" /></datalist>
           </label>
-          <label class="grow">Meaning <input v-model="item.meaning" maxlength="200" :disabled="readOnly"></label>
+          <label class="grow">Meaning <input v-model="item.meaning" maxlength="200" :disabled="readOnly" :placeholder="item._busy ? 'Looking up…' : ''"></label>
           <div v-if="!readOnly" class="row tools">
             <button class="pill small" title="Move up" @click="move(s.items, i, -1)">↑</button>
             <button class="pill small" title="Move down" @click="move(s.items, i, 1)">↓</button>
@@ -128,14 +167,14 @@ onMounted(async () => {
         </div>
 
         <div v-for="(w, j) in item.words" :key="w.id || 'w' + j" class="row word" :class="{ uncertain: w.uncertain }">
-          <label>詞語 <input v-model="w.word" class="zh wordin" maxlength="8" :disabled="readOnly" @change="onWord(w)"></label>
+          <label>詞語 <input v-model="w.word" class="zh wordin" maxlength="8" :disabled="readOnly" @change="onWord(w, item)"></label>
           <div class="zys">
             <label v-for="(c, k) in [...w.word]" :key="k">{{ c }}
               <input v-model="w.zhuyin[k]" class="zh" :list="'zy-' + c" style="width:92px" :disabled="readOnly">
               <datalist :id="'zy-' + c"><option v-for="o in options[c] || []" :key="o" :value="o" /></datalist>
             </label>
           </div>
-          <label class="grow">Meaning <input v-model="w.meaning" maxlength="200" :disabled="readOnly"></label>
+          <label class="grow">Meaning <input v-model="w.meaning" maxlength="200" :disabled="readOnly" :placeholder="w._busy ? 'Looking up…' : ''"></label>
           <button v-if="!readOnly" class="pill small danger" @click="item.words.splice(j, 1)">✕</button>
           <span v-if="w.uncertain" class="badge" :title="w.note">⚠ {{ w.note || 'check' }}</span>
         </div>
@@ -148,7 +187,10 @@ onMounted(async () => {
         <span v-if="msg" class="badge ok">{{ msg }}</span>
         <span v-if="error" class="error">{{ error }}</span>
       </div>
-      <p class="muted">Tip: on iPad, write straight into any box with the Apple Pencil (Scribble). Zhuyin is suggested automatically. Check polyphonic characters such as 著, 更, 子.</p>
+      <p class="muted">Tip: on iPad, write straight into any box with the Apple Pencil (Scribble). Zhuyin and meanings are suggested automatically. Check polyphonic characters such as 著, 更, 子.</p>
+      <p v-if="meaningOff" class="muted">Meaning suggestions paused: {{ meaningOff }}</p>
+      <p class="muted small">Meanings from <a href="https://cc-cedict.org/" target="_blank" rel="noopener">CC-CEDICT</a>
+        (<a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a>).</p>
     </template>
   </div>
 </template>

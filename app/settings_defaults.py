@@ -9,6 +9,7 @@ DEFAULT_SETTINGS = {
     "write_mode": {"show_meaning": True, "faint_outline": False},
     "stars": {"three": 0, "two_max_slips_per_char": 3},
     "unlock_write_after_trace": False,
+    "test_only": False,  # pure test: 寫 only, no 看/描, no hints, no faint outline
     "sound": True,
     "handedness": "right",  # right: boards left, coach right · left: mirrored
 }
@@ -46,7 +47,7 @@ def merge_settings(base: dict | None, update: dict | None = None) -> dict:
         for k in ("three", "two_max_slips_per_char"):
             if _is_int(st.get(k)) and 0 <= st[k] <= 20:
                 out["stars"][k] = st[k]
-        for k in ("unlock_write_after_trace", "sound"):
+        for k in ("unlock_write_after_trace", "test_only", "sound"):
             if isinstance(src.get(k), bool):
                 out[k] = src[k]
         if src.get("handedness") in ("right", "left"):

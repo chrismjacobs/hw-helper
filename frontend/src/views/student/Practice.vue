@@ -14,7 +14,14 @@ const props = defineProps({ setId: { type: String, required: true } })
 const router = useRouter()
 
 const set = computed(() => offline.bundle?.sets.find((s) => String(s.id) === props.setId))
-const settings = computed(() => offline.bundle?.settings)
+const testOnly = computed(() => !!offline.bundle?.settings?.test_only)
+// Test mode: no stroke hints and no faint outline, whatever the other settings say.
+const settings = computed(() => {
+  const s = offline.bundle?.settings
+  if (!s || !s.test_only) return s
+  return { ...s, hint_after_misses: 0, write_mode: { ...s.write_mode, faint_outline: false } }
+})
+const startMode = () => (testOnly.value ? 'write' : 'watch')
 const items = computed(() => set.value?.items || [])
 
 const memKey = `practice:${props.setId}`
@@ -22,7 +29,7 @@ const saved = JSON.parse(localStorage.getItem(memKey) || '{}')
 const view = ref(saved.view === 'word' ? 'word' : 'char')
 const idx = ref(Number.isInteger(saved.idx) ? saved.idx : 0)
 const wi = ref(0)
-const mode = ref('watch')
+const mode = ref(startMode())
 const msg = ref('')
 const bad = ref(false)
 const done = ref(0)
@@ -42,7 +49,7 @@ const stars = computed(() => bestFor(targetKey.value))
 const strokeCount = computed(() => chars.value.reduce((a, c) => a + (offline.bundle.strokes[c]?.strokes.length || 0), 0))
 const notices = computed(() => [...new Set(chars.value)].map((c) => offline.bundle.notices?.[c]).filter(Boolean))
 const writeLocked = computed(() => {
-  if (!settings.value?.unlock_write_after_trace) return false
+  if (testOnly.value || !settings.value?.unlock_write_after_trace) return false
   const b = offline.best[targetKey.value] || {}
   return !(b.trace >= 1 || b.write >= 1)
 })
@@ -81,6 +88,7 @@ function persist() {
 }
 
 async function setMode(m) {
+  if (testOnly.value) m = 'write'
   if (m === 'write' && writeLocked.value) return
   mode.value = m
   finished.value = false
@@ -150,18 +158,21 @@ function setView(v) {
   persist()
 }
 
-// Start in 看 each time the target changes (the board is re-created via :key).
+// Start in 看 (or 寫 in test mode) each time the target changes (the board is re-created via :key).
 watch(targetKey, async () => {
   await nextTick()
-  setMode('watch')
+  setMode(startMode())
   document.querySelector('.tile[aria-current=true]')?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' })
 })
 
 onMounted(() => {
   if (!set.value) { router.replace('/'); return }
   if (idx.value >= items.value.length) idx.value = 0
-  setMode('watch')
+  setMode(startMode())
 })
+
+// A parent switched test mode on or off (e.g. a settings sync arrived): restart the current target.
+watch(testOnly, () => { board.value?.cancel(); setMode(startMode()) })
 
 function maskWord(w) {
   return [...w.word].map((c) => ({ c, target: c === item.value.char }))
@@ -193,7 +204,7 @@ function maskWord(w) {
 
     <main :class="{ lefty: settings?.handedness === 'left' }">
       <div class="writing">
-        <div class="stage zh">{{ mode === 'watch' ? '看一看 · Watch' : mode === 'trace' ? '描一描 · Trace' : '寫一寫 · From memory' }}</div>
+        <div class="stage zh">{{ mode === 'watch' ? '看一看 · Watch' : mode === 'trace' ? '描一描 · Trace' : testOnly ? '測驗 · Test' : '寫一寫 · From memory' }}</div>
         <WordBoard ref="board" :key="targetKey" :chars="chars" :settings="settings" :loader="loader" />
       </div>
 
@@ -216,7 +227,7 @@ function maskWord(w) {
         </div>
         <p v-for="(n, i) in notices" :key="i" class="notice zh">🇹🇼 {{ n }}</p>
 
-        <ModeSteps :mode="mode" :write-locked="writeLocked" @select="(m) => { snd.tick(); board?.cancel(); setMode(m) }" />
+        <ModeSteps :mode="mode" :write-locked="writeLocked" :test-only="testOnly"@select="(m) => { snd.tick(); board?.cancel(); setMode(m) }" />
         <div class="bar" aria-hidden="true"><i :style="{ width: (mode === 'watch' ? 0 : done / total * 100) + '%' }"></i></div>
         <div class="msg zh" :class="{ bad }" aria-live="polite">{{ msg }}</div>
         <StarBar :stars="stars" />

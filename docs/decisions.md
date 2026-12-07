@@ -50,6 +50,14 @@ Newest last. See CLAUDE.md for the original brief.
   not cover the coach panel. Portrait is unchanged (boxes above the coach panel). Parents set it on
   the parent site or behind the parent PIN on the iPad.
 
+## 2026-12-07 — test mode
+
+- New setting `test_only` (default off). When on, practice offers only 寫 (shown as 測驗 寫) and
+  starts there; 看 and 描 are hidden, and stroke hints and the faint outline are forced off whatever
+  their own settings say (the parent form greys them out). `unlock_write_after_trace` is ignored so
+  寫 can never be locked. Strictness stays separate: pair test mode with "Test" strictness for exam
+  conditions.
+
 ## 2026-12-07 — meaning suggestions
 
 - **CC-CEDICT first, OpenAI fallback.** `POST /api/meaning {text, char?, zhuyin?}` looks the character

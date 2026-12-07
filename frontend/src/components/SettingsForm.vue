@@ -43,8 +43,8 @@ const colorKeys = [['stroke', 'Stroke animation'], ['outline', 'Outline (trace)'
           <option value="test">Test — strict, like a real test</option>
         </select>
       </label>
-      <label>Show a hint after this many misses on one stroke (0 = never)
-        <input v-model.number="s.hint_after_misses" type="number" min="0" max="10">
+      <label :class="{ off: s.test_only }">Show a hint after this many misses on one stroke (0 = never){{ s.test_only ? ' · off in test mode' : '' }}
+        <input v-model.number="s.hint_after_misses" type="number" min="0" max="10" :disabled="s.test_only">
       </label>
       <label>3 stars: at most this many slips per character in 寫
         <input v-model.number="s.stars.three" type="number" min="0" max="20">
@@ -65,10 +65,15 @@ const colorKeys = [['stroke', 'Stroke animation'], ['outline', 'Outline (trace)'
     </fieldset>
 
     <fieldset>
+      <legend>Test mode 測驗</legend>
+      <label class="check"><input v-model="s.test_only" type="checkbox"> <span><b>Pure test:</b> only 寫 from memory. 看 Watch and 描 Trace are turned off, and so are stroke hints and the faint outline.</span></label>
+    </fieldset>
+
+    <fieldset>
       <legend>寫 mode and other</legend>
       <label class="check"><input v-model="s.write_mode.show_meaning" type="checkbox"> Show the English meaning in 寫 mode</label>
-      <label class="check"><input v-model="s.write_mode.faint_outline" type="checkbox"> Show a very faint outline in 寫 mode</label>
-      <label class="check"><input v-model="s.unlock_write_after_trace" type="checkbox"> Unlock 寫 only after 描 is done</label>
+      <label class="check" :class="{ off: s.test_only }"><input v-model="s.write_mode.faint_outline" type="checkbox" :disabled="s.test_only"> Show a very faint outline in 寫 mode</label>
+      <label class="check" :class="{ off: s.test_only }"><input v-model="s.unlock_write_after_trace" type="checkbox" :disabled="s.test_only"> Unlock 寫 only after 描 is done</label>
       <label class="check"><input v-model="s.sound" type="checkbox"> Sounds</label>
     </fieldset>
   </div>
@@ -80,7 +85,8 @@ fieldset { border: 2px solid var(--line); border-radius: 14px; padding: 12px 14p
 legend { font-weight: 600; padding: 0 6px }
 label { display: flex; flex-direction: column; gap: 4px; font-size: 15px; color: var(--soft) }
 label.check { flex-direction: row; align-items: center; gap: 10px; color: var(--ink); min-height: 44px }
-label.check input { width: 24px; height: 24px }
+label.check input { width: 24px; height: 24px; flex: none }
+.off { opacity: .5 }
 .colors { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px }
 input[type=color] { width: 100%; height: 44px; border: 2px solid var(--line); border-radius: 10px; padding: 2px; background: var(--paper) }
 select, input[type=number] { font: inherit; color: var(--ink); background: var(--paper); border: 2px solid var(--line); border-radius: 10px; padding: 8px; min-height: 44px }

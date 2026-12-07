@@ -111,6 +111,11 @@ def test_full_flow(app, adult):
     assert r.json["settings"]["handedness"] == "left"
     r = kid.put("/api/student/settings", json={"parent_pin": "2468", "settings": {"handedness": "both"}})
     assert r.json["settings"]["handedness"] == "left"  # invalid value ignored
+    assert r.json["settings"]["test_only"] is False
+    r = kid.put("/api/student/settings", json={"parent_pin": "2468", "settings": {"test_only": True}})
+    assert r.json["settings"]["test_only"] is True
+    r = kid.put("/api/student/settings", json={"parent_pin": "2468", "settings": {"test_only": "yes"}})
+    assert r.json["settings"]["test_only"] is True  # non-bool ignored
     assert r.json["settings"]["colors"]["paper"] == "#fffdf6"
 
 

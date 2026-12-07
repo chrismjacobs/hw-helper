@@ -15,6 +15,7 @@ const pin = ref('')
 const error = ref('')
 const draft = ref(offline.bundle ? JSON.parse(JSON.stringify(offline.bundle.settings)) : null)
 const hasPin = !!offline.bundle?.parent_pin_hash
+const version = __BUILD_TIME__ // eslint-disable-line no-undef
 
 async function tryPin(p) {
   error.value = ''
@@ -69,6 +70,7 @@ async function signOut() {
       <p v-if="error" class="error">{{ error }}</p>
       <p class="muted">Changes apply on this iPad now and sync to the server when online.</p>
     </template>
+    <p class="muted small">App version {{ version }}</p>
   </div>
 </template>
 

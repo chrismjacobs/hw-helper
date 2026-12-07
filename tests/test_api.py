@@ -116,6 +116,10 @@ def test_full_flow(app, adult):
     assert r.json["settings"]["test_only"] is True
     r = kid.put("/api/student/settings", json={"parent_pin": "2468", "settings": {"test_only": "yes"}})
     assert r.json["settings"]["test_only"] is True  # non-bool ignored
+    assert r.json["settings"]["colors"]["accent"] == "#2f7d5a"
+    r = kid.put("/api/student/settings", json={"parent_pin": "2468", "settings": {"colors": {"accent": "#1f6fb2"}}})
+    assert r.json["settings"]["colors"]["accent"] == "#1f6fb2"
+    assert r.json["settings"]["colors"]["stroke"] == "#123456"  # other colours kept
     assert r.json["settings"]["colors"]["paper"] == "#fffdf6"
 
 

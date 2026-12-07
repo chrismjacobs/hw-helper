@@ -7,14 +7,16 @@ const emit = defineEmits(['update:modelValue'])
 const s = reactive(JSON.parse(JSON.stringify(props.modelValue)))
 watch(s, () => emit('update:modelValue', JSON.parse(JSON.stringify(s))), { deep: true })
 
+// `accent` colours the app itself (buttons, tabs, headings); the rest colour the writing squares.
 const PRESETS = {
-  'Workbook (default)': { stroke: '#e8770e', outline: '#d9d3c4', drawing: '#2f7d5a', paper: '#fffdf6', highlight: '#ff9a1f', theme: 'light' },
-  'Ocean': { stroke: '#1f6fb2', outline: '#cfdbe6', drawing: '#0d4f8b', paper: '#f7fbff', highlight: '#36a3ff', theme: 'light' },
-  'Berry': { stroke: '#b0306a', outline: '#e3d0da', drawing: '#5a2a82', paper: '#fffafc', highlight: '#ff5fa2', theme: 'light' },
-  'Night': { stroke: '#ffb347', outline: '#4b5d54', drawing: '#7ee0ae', paper: '#1d2b24', highlight: '#ffd166', theme: 'dark' },
-  'High contrast': { stroke: '#000000', outline: '#bdbdbd', drawing: '#0047ff', paper: '#ffffff', highlight: '#ff6a00', theme: 'light' },
+  'Workbook (default)': { accent: '#2f7d5a', stroke: '#e8770e', outline: '#d9d3c4', drawing: '#2f7d5a', paper: '#fffdf6', highlight: '#ff9a1f', theme: 'light' },
+  'Ocean': { accent: '#1f6fb2', stroke: '#1f6fb2', outline: '#cfdbe6', drawing: '#0d4f8b', paper: '#f7fbff', highlight: '#36a3ff', theme: 'light' },
+  'Berry': { accent: '#9b2f6e', stroke: '#b0306a', outline: '#e3d0da', drawing: '#5a2a82', paper: '#fffafc', highlight: '#ff5fa2', theme: 'light' },
+  'Night': { accent: '#2f7d5a', stroke: '#ffb347', outline: '#4b5d54', drawing: '#7ee0ae', paper: '#1d2b24', highlight: '#ffd166', theme: 'dark' },
+  'High contrast': { accent: '#000000', stroke: '#000000', outline: '#bdbdbd', drawing: '#0047ff', paper: '#ffffff', highlight: '#ff6a00', theme: 'light' },
 }
-const colorKeys = [['stroke', 'Stroke animation'], ['outline', 'Outline (trace)'], ['drawing', 'Pencil ink'], ['paper', 'Paper'], ['highlight', 'Hint highlight']]
+const colorKeys = [['accent', 'App colour'], ['stroke', 'Stroke animation'], ['outline', 'Outline (trace)'], ['drawing', 'Pencil ink'], ['paper', 'Paper'], ['highlight', 'Hint highlight']]
+if (!s.colors.accent) s.colors.accent = '#2f7d5a'
 </script>
 
 <template>
@@ -23,7 +25,7 @@ const colorKeys = [['stroke', 'Stroke animation'], ['outline', 'Outline (trace)'
       <legend>Colours 顏色</legend>
       <div class="row">
         <button v-for="(c, name) in PRESETS" :key="name" class="pill small" type="button" @click="Object.assign(s.colors, c)">
-          <span class="sw" :style="{ background: c.paper, borderColor: c.stroke }"><i :style="{ background: c.stroke }"></i></span>{{ name }}
+          <span class="sw" :style="{ background: c.paper, borderColor: c.accent }"><i :style="{ background: c.stroke }"></i></span>{{ name }}
         </button>
       </div>
       <div class="colors">

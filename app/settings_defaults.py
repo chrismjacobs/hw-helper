@@ -3,7 +3,7 @@ from copy import deepcopy
 
 DEFAULT_SETTINGS = {
     "colors": {"stroke": "#e8770e", "outline": "#d9d3c4", "drawing": "#2f7d5a",
-               "paper": "#fffdf6", "highlight": "#ff9a1f", "theme": "light"},
+               "paper": "#fffdf6", "highlight": "#ff9a1f", "accent": "#2f7d5a", "theme": "light"},
     "strictness": "normal",  # gentle | normal | test
     "hint_after_misses": 3,  # 0 = never
     "write_mode": {"show_meaning": True, "faint_outline": False},
@@ -30,7 +30,7 @@ def merge_settings(base: dict | None, update: dict | None = None) -> dict:
     out = deepcopy(DEFAULT_SETTINGS)
     for src in (base or {}, update or {}):
         colors = src.get("colors") or {}
-        for k in ("stroke", "outline", "drawing", "paper", "highlight"):
+        for k in ("stroke", "outline", "drawing", "paper", "highlight", "accent"):
             if _valid_hex(colors.get(k)):
                 out["colors"][k] = colors[k]
         if colors.get("theme") in ("light", "dark"):

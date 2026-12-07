@@ -58,6 +58,17 @@ Newest last. See CLAUDE.md for the original brief.
   寫 can never be locked. Strictness stays separate: pair test mode with "Test" strictness for exam
   conditions.
 
+## 2026-12-07 — app colour and updates on iPad
+
+- New colour setting `colors.accent` ("App colour"). Colour presets set it, so the whole interface
+  (buttons, tabs, headings, borders, a tinted background) follows the preset, not just the writing
+  squares. The default green keeps the stylesheet's hand-tuned palette; other accents derive the
+  palette in `App.vue` for light and dark themes.
+- Text fields use `--field`, not `--paper` (the 田字格 colour, which may stay light in dark mode).
+- A Home Screen app is resumed rather than reloaded, so it now checks for a new version when it comes
+  back to the foreground and every 30 minutes. The parent screen shows "App version" (build time) to
+  confirm what a device is running.
+
 ## 2026-12-07 — meaning suggestions
 
 - **CC-CEDICT first, OpenAI fallback.** `POST /api/meaning {text, char?, zhuyin?}` looks the character

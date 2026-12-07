@@ -5,7 +5,19 @@ import { router } from './router.js'
 import { offline, loadLocal, startAutoSync } from './lib/offline.js'
 import './styles.css'
 
-registerSW({ immediate: true })
+// A Home Screen app on iPad is usually resumed rather than relaunched, and the browser only checks for
+// a new version on a full load. So also check whenever the app comes back to the foreground, and every
+// 30 minutes. With autoUpdate a new version installs and the page reloads (attempts are already in
+// IndexedDB, so nothing is lost).
+registerSW({
+  immediate: true,
+  onRegisteredSW(_url, reg) {
+    if (!reg) return
+    const check = () => { if (navigator.onLine) reg.update().catch(() => {}) }
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check() })
+    setInterval(check, 30 * 60 * 1000)
+  },
+})
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.ready.then(() => { offline.swReady = true })
 }

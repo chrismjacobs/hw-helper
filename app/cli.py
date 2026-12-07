@@ -1,0 +1,95 @@
+"""Flask CLI: `flask create-adult`, `flask seed`, `flask set-parent-pin`."""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import click
+from flask import Flask
+from werkzeug.security import generate_password_hash
+
+from .config import ROOT
+from .content_io import create_set
+from .extensions import db
+from .models import Adult, CharOverride, Deck, DeckAssignment, DeckSet, Group, Student, VocabSet
+from .security import hash_device_pin
+
+# Known differences between Make Me a Hanzi (mainland rules) and Taiwan MOE stroke order (CLAUDE.md §6).
+TAIWAN_NOTICES = {
+    "隨": "左邊的「阝」在臺灣寫三畫（這裡的筆順資料是兩畫）。Left 阝 is 3 strokes in Taiwan (2 in this data). Follow the textbook.",
+    "著": "上面的「艹」在臺灣寫四畫（這裡是三畫）。The grass radical is 4 strokes in Taiwan (3 in this data). Follow the textbook.",
+    "成": "「成」的筆順在臺灣可能不同，請以課本為準。Stroke order for 成 may differ in Taiwan. Follow the textbook.",
+}
+
+
+def register_cli(app: Flask) -> None:
+    @app.cli.command("create-adult")
+    @click.argument("email")
+    @click.option("--password", prompt=True, hide_input=True, confirmation_prompt=True)
+    @click.option("--role", type=click.Choice(["parent", "teacher"]), default="parent")
+    def create_adult(email: str, password: str, role: str):
+        """Create a parent/teacher account."""
+        email = email.strip().lower()
+        if Adult.query.filter_by(email=email).first():
+            raise click.ClickException("That email already exists.")
+        db.session.add(Adult(email=email, password_hash=generate_password_hash(password), role=role))
+        db.session.commit()
+        click.echo(f"Created {role} {email}")
+
+    @app.cli.command("set-parent-pin")
+    @click.argument("email")
+    @click.argument("pin")
+    def set_parent_pin(email: str, pin: str):
+        """Set the 4-digit parent PIN that guards settings on the child's iPad."""
+        adult = Adult.query.filter_by(email=email.strip().lower()).first()
+        if not adult or len(pin) != 4 or not pin.isdigit():
+            raise click.ClickException("Unknown email or PIN is not 4 digits.")
+        adult.parent_pin_hash = hash_device_pin(pin)
+        db.session.commit()
+        click.echo("Parent PIN set.")
+
+    @app.cli.command("seed")
+    @click.argument("email")
+    @click.option("--file", "path", default=str(ROOT / "seed" / "sets.json"), show_default=True)
+    @click.option("--student", "nickname", default=None,
+                  help="Also create a group + student with this nickname, and a deck of the seeded sets.")
+    def seed(email: str, path: str, nickname: str | None):
+        """Load vocabulary sets from seed JSON for an existing adult (skips titles that already exist)."""
+        adult = Adult.query.filter_by(email=email.strip().lower()).first()
+        if not adult:
+            raise click.ClickException("Create the adult first: flask create-adult EMAIL")
+        data = json.loads(Path(path).read_text(encoding="utf-8"))
+        sets = []
+        for raw in data.get("sets", []):
+            existing = VocabSet.query.filter_by(owner_id=adult.id, title=raw.get("title")).first()
+            if existing:
+                click.echo(f"skip  {raw.get('title')} (exists)")
+                sets.append(existing)
+                continue
+            vs = create_set(adult.id, raw)
+            db.session.flush()
+            sets.append(vs)
+            click.echo(f"added {vs.title}: {len(vs.items)} characters")
+
+        for char, note in TAIWAN_NOTICES.items():
+            if not db.session.get(CharOverride, char):
+                db.session.add(CharOverride(char=char, note=note))
+
+        if nickname:
+            group = Group.query.filter_by(owner_id=adult.id).first() or Group(owner_id=adult.id, name="我的家")
+            db.session.add(group)
+            db.session.flush()
+            student = Student.query.filter_by(group_id=group.id, nickname=nickname).first()
+            if not student:
+                student = Student(group_id=group.id, nickname=nickname, avatar="🐼")
+                db.session.add(student)
+            deck = Deck.query.filter_by(owner_id=adult.id, title="生字練習").first()
+            if not deck:
+                deck = Deck(owner_id=adult.id, title="生字練習")
+                deck.deck_sets = [DeckSet(set_id=s.id, sort=n) for n, s in enumerate(sets)]
+                deck.assignments = [DeckAssignment(group_id=group.id)]
+                db.session.add(deck)
+            db.session.commit()
+            click.echo(f"group '{group.name}' join code {group.join_code}")
+            click.echo(f"student login link: /api/auth/student/{student.login_token}")
+        db.session.commit()

@@ -1,0 +1,456 @@
+{
+ "sets": [
+  {
+   "title": "第二單元",
+   "unit": 2,
+   "items": [
+    {
+     "char": "國",
+     "zhuyin": "ㄍㄨㄛˊ",
+     "meaning": "country, nation",
+     "sort": 0,
+     "words": [
+      {
+       "word": "國民",
+       "zhuyin": [
+        "ㄍㄨㄛˊ",
+        "ㄇㄧㄣˊ"
+       ],
+       "meaning": "citizens"
+      },
+      {
+       "word": "國父",
+       "zhuyin": [
+        "ㄍㄨㄛˊ",
+        "ㄈㄨˋ"
+       ],
+       "meaning": "founding father"
+      }
+     ]
+    },
+    {
+     "char": "赤",
+     "zhuyin": "ㄔˋ",
+     "meaning": "red; bare",
+     "sort": 1,
+     "words": [
+      {
+       "word": "赤忱",
+       "zhuyin": [
+        "ㄔˋ",
+        "ㄔㄣˊ"
+       ],
+       "meaning": "sincere devotion"
+      },
+      {
+       "word": "赤字",
+       "zhuyin": [
+        "ㄔˋ",
+        "ㄗˋ"
+       ],
+       "meaning": "a deficit"
+      }
+     ]
+    },
+    {
+     "char": "定",
+     "zhuyin": "ㄉㄧㄥˋ",
+     "meaning": "fixed; to decide",
+     "sort": 2,
+     "words": [
+      {
+       "word": "定型",
+       "zhuyin": [
+        "ㄉㄧㄥˋ",
+        "ㄒㄧㄥˊ"
+       ],
+       "meaning": "to take a fixed shape"
+      },
+      {
+       "word": "定居",
+       "zhuyin": [
+        "ㄉㄧㄥˋ",
+        "ㄐㄩ"
+       ],
+       "meaning": "to settle down"
+      }
+     ]
+    },
+    {
+     "char": "涼",
+     "zhuyin": "ㄌㄧㄤˊ",
+     "meaning": "cool",
+     "sort": 3,
+     "words": [
+      {
+       "word": "涼爽",
+       "zhuyin": [
+        "ㄌㄧㄤˊ",
+        "ㄕㄨㄤˇ"
+       ],
+       "meaning": "cool and refreshing"
+      },
+      {
+       "word": "著涼",
+       "zhuyin": [
+        "ㄓㄠˊ",
+        "ㄌㄧㄤˊ"
+       ],
+       "meaning": "to catch a chill"
+      }
+     ]
+    },
+    {
+     "char": "宮",
+     "zhuyin": "ㄍㄨㄥ",
+     "meaning": "palace",
+     "sort": 4,
+     "words": [
+      {
+       "word": "子宮",
+       "zhuyin": [
+        "ㄗˇ",
+        "ㄍㄨㄥ"
+       ],
+       "meaning": "womb"
+      },
+      {
+       "word": "宮殿",
+       "zhuyin": [
+        "ㄍㄨㄥ",
+        "ㄉㄧㄢˋ"
+       ],
+       "meaning": "palace"
+      }
+     ]
+    },
+    {
+     "char": "熱",
+     "zhuyin": "ㄖㄜˋ",
+     "meaning": "hot",
+     "sort": 5,
+     "words": [
+      {
+       "word": "熱門",
+       "zhuyin": [
+        "ㄖㄜˋ",
+        "ㄇㄣˊ"
+       ],
+       "meaning": "popular"
+      },
+      {
+       "word": "熱心",
+       "zhuyin": [
+        "ㄖㄜˋ",
+        "ㄒㄧㄣ"
+       ],
+       "meaning": "enthusiastic, kind"
+      }
+     ]
+    },
+    {
+     "char": "暖",
+     "zhuyin": "ㄋㄨㄢˇ",
+     "meaning": "warm",
+     "sort": 6,
+     "words": [
+      {
+       "word": "暖風",
+       "zhuyin": [
+        "ㄋㄨㄢˇ",
+        "ㄈㄥ"
+       ],
+       "meaning": "warm breeze"
+      },
+      {
+       "word": "暖酒",
+       "zhuyin": [
+        "ㄋㄨㄢˇ",
+        "ㄐㄧㄡˇ"
+       ],
+       "meaning": "warmed wine"
+      }
+     ]
+    },
+    {
+     "char": "毯",
+     "zhuyin": "ㄊㄢˇ",
+     "meaning": "blanket, rug",
+     "sort": 7,
+     "words": [
+      {
+       "word": "毯子",
+       "zhuyin": [
+        "ㄊㄢˇ",
+        "˙ㄗ"
+       ],
+       "meaning": "blanket"
+      },
+      {
+       "word": "毛毯",
+       "zhuyin": [
+        "ㄇㄠˊ",
+        "ㄊㄢˇ"
+       ],
+       "meaning": "woollen blanket"
+      }
+     ]
+    },
+    {
+     "char": "踩",
+     "zhuyin": "ㄘㄞˇ",
+     "meaning": "to step on",
+     "sort": 8,
+     "words": [
+      {
+       "word": "踩空",
+       "zhuyin": [
+        "ㄘㄞˇ",
+        "ㄎㄨㄥ"
+       ],
+       "meaning": "to miss your footing"
+      },
+      {
+       "word": "踩水",
+       "zhuyin": [
+        "ㄘㄞˇ",
+        "ㄕㄨㄟˇ"
+       ],
+       "meaning": "to tread water"
+      }
+     ]
+    },
+    {
+     "char": "難",
+     "zhuyin": "ㄋㄢˊ",
+     "meaning": "difficult",
+     "sort": 9,
+     "words": [
+      {
+       "word": "難免",
+       "zhuyin": [
+        "ㄋㄢˊ",
+        "ㄇㄧㄢˇ"
+       ],
+       "meaning": "hard to avoid"
+      },
+      {
+       "word": "難怪",
+       "zhuyin": [
+        "ㄋㄢˊ",
+        "ㄍㄨㄞˋ"
+       ],
+       "meaning": "no wonder"
+      }
+     ]
+    },
+    {
+     "char": "壞",
+     "zhuyin": "ㄏㄨㄞˋ",
+     "meaning": "bad; broken",
+     "sort": 10,
+     "words": [
+      {
+       "word": "壞人",
+       "zhuyin": [
+        "ㄏㄨㄞˋ",
+        "ㄖㄣˊ"
+       ],
+       "meaning": "bad person"
+      },
+      {
+       "word": "壞處",
+       "zhuyin": [
+        "ㄏㄨㄞˋ",
+        "ㄔㄨˋ"
+       ],
+       "meaning": "downside, harm"
+      }
+     ]
+    },
+    {
+     "char": "馬",
+     "zhuyin": "ㄇㄚˇ",
+     "meaning": "horse",
+     "sort": 11,
+     "words": [
+      {
+       "word": "馬到成功",
+       "zhuyin": [
+        "ㄇㄚˇ",
+        "ㄉㄠˋ",
+        "ㄔㄥˊ",
+        "ㄍㄨㄥ"
+       ],
+       "meaning": "instant success"
+      },
+      {
+       "word": "馬耳東風",
+       "zhuyin": [
+        "ㄇㄚˇ",
+        "ㄦˇ",
+        "ㄉㄨㄥ",
+        "ㄈㄥ"
+       ],
+       "meaning": "in one ear, out the other"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "新單元 (unit number TBC)",
+   "unit": null,
+   "items": [
+    {
+     "char": "主",
+     "zhuyin": "ㄓㄨˇ",
+     "meaning": "master; main",
+     "sort": 0,
+     "words": [
+      {
+       "word": "主人",
+       "zhuyin": [
+        "ㄓㄨˇ",
+        "ㄖㄣˊ"
+       ],
+       "meaning": "owner, host"
+      },
+      {
+       "word": "主見",
+       "zhuyin": [
+        "ㄓㄨˇ",
+        "ㄐㄧㄢˋ"
+       ],
+       "meaning": "a mind of your own"
+      }
+     ]
+    },
+    {
+     "char": "隨",
+     "zhuyin": "ㄙㄨㄟˊ",
+     "meaning": "to follow",
+     "sort": 1,
+     "words": [
+      {
+       "word": "隨便",
+       "zhuyin": [
+        "ㄙㄨㄟˊ",
+        "ㄅㄧㄢˋ"
+       ],
+       "meaning": "as you like; casual"
+      },
+      {
+       "word": "隨時",
+       "zhuyin": [
+        "ㄙㄨㄟˊ",
+        "ㄕˊ"
+       ],
+       "meaning": "at any time"
+      }
+     ]
+    },
+    {
+     "char": "更",
+     "zhuyin": "ㄍㄥ",
+     "meaning": "to change",
+     "sort": 2,
+     "words": [
+      {
+       "word": "更替",
+       "zhuyin": [
+        "ㄍㄥ",
+        "ㄊㄧˋ"
+       ],
+       "meaning": "to replace, take turns"
+      },
+      {
+       "word": "更新",
+       "zhuyin": [
+        "ㄍㄥ",
+        "ㄒㄧㄣ"
+       ],
+       "meaning": "to update, renew"
+      }
+     ]
+    },
+    {
+     "char": "舒",
+     "zhuyin": "ㄕㄨ",
+     "meaning": "to stretch; relaxed",
+     "sort": 3,
+     "words": [
+      {
+       "word": "舒展",
+       "zhuyin": [
+        "ㄕㄨ",
+        "ㄓㄢˇ"
+       ],
+       "meaning": "to stretch out"
+      },
+      {
+       "word": "舒暢",
+       "zhuyin": [
+        "ㄕㄨ",
+        "ㄔㄤˋ"
+       ],
+       "meaning": "relaxed and happy"
+      }
+     ]
+    },
+    {
+     "char": "於",
+     "zhuyin": "ㄩˊ",
+     "meaning": "at, in",
+     "sort": 4,
+     "words": [
+      {
+       "word": "由於",
+       "zhuyin": [
+        "ㄧㄡˊ",
+        "ㄩˊ"
+       ],
+       "meaning": "because of"
+      },
+      {
+       "word": "於今",
+       "zhuyin": [
+        "ㄩˊ",
+        "ㄐㄧㄣ"
+       ],
+       "meaning": "until now"
+      }
+     ]
+    },
+    {
+     "char": "法",
+     "zhuyin": "ㄈㄚˇ",
+     "meaning": "law; method",
+     "sort": 5,
+     "words": [
+      {
+       "word": "法則",
+       "zhuyin": [
+        "ㄈㄚˇ",
+        "ㄗㄜˊ"
+       ],
+       "meaning": "rule, principle"
+      },
+      {
+       "word": "法律",
+       "zhuyin": [
+        "ㄈㄚˇ",
+        "ㄌㄩˋ"
+       ],
+       "meaning": "law"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "notes": [
+  "Words entered from the child's worksheets; 暖酒 kept as written (teacher may prefer 溫暖/暖和).",
+  "更新, 法則, 於今 were read from zhuyin in the child's handwriting: confirm."
+ ]
+}

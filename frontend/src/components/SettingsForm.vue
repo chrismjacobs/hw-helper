@@ -1,0 +1,79 @@
+<script setup>
+// Parent controls (CLAUDE.md §7). Used on the admin site and behind the parent PIN on the child's iPad.
+import { reactive, watch } from 'vue'
+
+const props = defineProps({ modelValue: { type: Object, required: true } })
+const emit = defineEmits(['update:modelValue'])
+const s = reactive(JSON.parse(JSON.stringify(props.modelValue)))
+watch(s, () => emit('update:modelValue', JSON.parse(JSON.stringify(s))), { deep: true })
+
+const PRESETS = {
+  'Workbook (default)': { stroke: '#e8770e', outline: '#d9d3c4', drawing: '#2f7d5a', paper: '#fffdf6', highlight: '#ff9a1f', theme: 'light' },
+  'Ocean': { stroke: '#1f6fb2', outline: '#cfdbe6', drawing: '#0d4f8b', paper: '#f7fbff', highlight: '#36a3ff', theme: 'light' },
+  'Berry': { stroke: '#b0306a', outline: '#e3d0da', drawing: '#5a2a82', paper: '#fffafc', highlight: '#ff5fa2', theme: 'light' },
+  'Night': { stroke: '#ffb347', outline: '#4b5d54', drawing: '#7ee0ae', paper: '#1d2b24', highlight: '#ffd166', theme: 'dark' },
+  'High contrast': { stroke: '#000000', outline: '#bdbdbd', drawing: '#0047ff', paper: '#ffffff', highlight: '#ff6a00', theme: 'light' },
+}
+const colorKeys = [['stroke', 'Stroke animation'], ['outline', 'Outline (trace)'], ['drawing', 'Pencil ink'], ['paper', 'Paper'], ['highlight', 'Hint highlight']]
+</script>
+
+<template>
+  <div class="sf">
+    <fieldset>
+      <legend>Colours 顏色</legend>
+      <div class="row">
+        <button v-for="(c, name) in PRESETS" :key="name" class="pill small" type="button" @click="Object.assign(s.colors, c)">
+          <span class="sw" :style="{ background: c.paper, borderColor: c.stroke }"><i :style="{ background: c.stroke }"></i></span>{{ name }}
+        </button>
+      </div>
+      <div class="colors">
+        <label v-for="[k, label] in colorKeys" :key="k">{{ label }} <input v-model="s.colors[k]" type="color"></label>
+        <label>Theme
+          <select v-model="s.colors.theme"><option value="light">Light</option><option value="dark">Dark</option></select>
+        </label>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Accuracy 準確度</legend>
+      <label>Strictness
+        <select v-model="s.strictness">
+          <option value="gentle">Gentle — accepts wobbly strokes</option>
+          <option value="normal">Normal</option>
+          <option value="test">Test — strict, like a real test</option>
+        </select>
+      </label>
+      <label>Show a hint after this many misses on one stroke (0 = never)
+        <input v-model.number="s.hint_after_misses" type="number" min="0" max="10">
+      </label>
+      <label>3 stars: at most this many slips per character in 寫
+        <input v-model.number="s.stars.three" type="number" min="0" max="20">
+      </label>
+      <label>2 stars: at most this many slips per character in 寫
+        <input v-model.number="s.stars.two_max_slips_per_char" type="number" min="0" max="20">
+      </label>
+    </fieldset>
+
+    <fieldset>
+      <legend>寫 mode and other</legend>
+      <label class="check"><input v-model="s.write_mode.show_meaning" type="checkbox"> Show the English meaning in 寫 mode</label>
+      <label class="check"><input v-model="s.write_mode.faint_outline" type="checkbox"> Show a very faint outline in 寫 mode</label>
+      <label class="check"><input v-model="s.unlock_write_after_trace" type="checkbox"> Unlock 寫 only after 描 is done</label>
+      <label class="check"><input v-model="s.sound" type="checkbox"> Sounds</label>
+    </fieldset>
+  </div>
+</template>
+
+<style scoped>
+.sf { display: flex; flex-direction: column; gap: 14px }
+fieldset { border: 2px solid var(--line); border-radius: 14px; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; background: var(--card) }
+legend { font-weight: 600; padding: 0 6px }
+label { display: flex; flex-direction: column; gap: 4px; font-size: 15px; color: var(--soft) }
+label.check { flex-direction: row; align-items: center; gap: 10px; color: var(--ink); min-height: 44px }
+label.check input { width: 24px; height: 24px }
+.colors { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px }
+input[type=color] { width: 100%; height: 44px; border: 2px solid var(--line); border-radius: 10px; padding: 2px; background: var(--paper) }
+select, input[type=number] { font: inherit; color: var(--ink); background: var(--paper); border: 2px solid var(--line); border-radius: 10px; padding: 8px; min-height: 44px }
+.sw { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 6px; border: 3px solid }
+.sw i { width: 8px; height: 8px; border-radius: 50% }
+</style>

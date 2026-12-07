@@ -1,0 +1,147 @@
+"""End-to-end API tests against an in-memory SQLite database (run: python -m pytest)."""
+import json
+import os
+import uuid
+
+os.environ["DATABASE_URL"] = "sqlite://"  # before the app (and .env) is loaded
+
+import pytest  # noqa: E402
+from werkzeug.security import generate_password_hash  # noqa: E402
+
+from app import create_app  # noqa: E402
+from app.config import ROOT, Config  # noqa: E402
+from app.extensions import db  # noqa: E402
+from app.models import Adult  # noqa: E402
+
+
+class TestConfig(Config):
+    TESTING = True
+    SQLALCHEMY_DATABASE_URI = "sqlite://"
+    INVITE_CODE = "letmein"
+
+
+@pytest.fixture()
+def app():
+    app = create_app(TestConfig)
+    with app.app_context():
+        db.create_all()
+        db.session.add(Adult(email="mum@example.com", password_hash=generate_password_hash("password123")))
+        db.session.commit()
+    yield app
+
+
+@pytest.fixture()
+def adult(app):
+    c = app.test_client()
+    r = c.post("/api/auth/login", json={"email": "mum@example.com", "password": "password123"})
+    assert r.status_code == 200
+    return c
+
+
+def seed_sets(client):
+    data = json.loads((ROOT / "seed" / "sets.json").read_text(encoding="utf-8"))
+    ids = []
+    for s in data["sets"]:
+        r = client.post("/api/sets", json=s)
+        assert r.status_code == 201, r.json
+        ids.append(r.json["set"]["id"])
+    return ids
+
+
+def test_login_required(app):
+    c = app.test_client()
+    assert c.get("/api/groups").status_code == 401
+    assert c.post("/api/auth/login", json={"email": "mum@example.com", "password": "nope"}).status_code == 401
+
+
+def test_full_flow(app, adult):
+    set_ids = seed_sets(adult)
+    s = adult.get(f"/api/sets/{set_ids[0]}").json["set"]
+    assert [i["char"] for i in s["items"]][:3] == ["國", "赤", "定"]
+    assert s["items"][7]["words"][0]["zhuyin"] == ["ㄊㄢˇ", "˙ㄗ"]
+
+    g = adult.post("/api/groups", json={"name": "家"}).json["group"]
+    st = adult.post(f"/api/groups/{g['id']}/students", json={"nickname": "小寶"}).json["student"]
+    deck = adult.post("/api/decks", json={"title": "月考", "test_date": "2026-12-20", "set_ids": set_ids}).json["deck"]
+    assert adult.post(f"/api/decks/{deck['id']}/assign", json={"group_id": g["id"]}).json["deck"]["group_ids"] == [g["id"]]
+    adult.put("/api/auth/parent-pin", json={"pin": "2468"})
+    adult.put("/api/char-overrides/隨", json={"note": "阝 3 strokes in Taiwan"})
+
+    # Student signs in with the QR link.
+    kid = app.test_client()
+    r = kid.get(st["login_path"])
+    assert r.status_code == 302 and r.headers["Location"].endswith("/")
+    assert kid.get("/api/me").json["student"]["nickname"] == "小寶"
+
+    b = kid.get("/api/bundle")
+    assert b.status_code == 200
+    bundle = b.json
+    assert len(bundle["sets"]) == 2 and bundle["decks"][0]["title"] == "月考"
+    assert bundle["strokes"]["國"]["strokes"], "stroke data must be self-hosted from hanzi-writer-data"
+    assert all(bundle["strokes"].values()), [c for c, v in bundle["strokes"].items() if not v]
+    assert bundle["notices"]["隨"].startswith("阝")
+    assert bundle["settings"]["strictness"] == "normal"
+    assert kid.get("/api/bundle", headers={"If-None-Match": b.headers["ETag"]}).status_code == 304
+
+    item_id = bundle["sets"][0]["items"][0]["id"]
+    a1 = {"id": str(uuid.uuid4()), "target_type": "item", "target_id": item_id, "mode": "write",
+          "mistakes": 1, "stars": 3, "duration_ms": 5000, "client_created_at": "2026-12-07T10:00:00Z"}
+    a2 = {**a1, "id": str(uuid.uuid4()), "mode": "trace", "stars": 1}
+    r = kid.post("/api/attempts/batch", json={"attempts": [a1, a2, {"id": "bad"}]})
+    assert sorted(r.json["accepted"]) == sorted([a1["id"], a2["id"]])
+    assert r.json["best"][f"item:{item_id}"] == {"write": 3, "trace": 1}
+    # Idempotent: re-sending the same outbox stores nothing new.
+    kid.post("/api/attempts/batch", json={"attempts": [a1, a2]})
+    prog = adult.get(f"/api/progress?student_id={st['id']}").json
+    entry = next(e for e in prog["entries"] if e["type"] == "item" and e["id"] == item_id)
+    assert entry["attempts"] == 2 and entry["best_write"] == 3
+    assert prog["entries"][0]["best_write"] == 0  # weakest first
+    assert kid.get(f"/api/progress?student_id={st['id']}").status_code == 401
+
+    # Bundle changes (ETag) after a set edit.
+    s["items"][0]["meaning"] = "country"
+    assert adult.put(f"/api/sets/{s['id']}", json={"items": s["items"]}).json["set"]["items"][0]["id"] == item_id
+    assert kid.get("/api/bundle", headers={"If-None-Match": b.headers["ETag"]}).status_code == 200
+
+    # On-device settings need the parent PIN.
+    assert kid.put("/api/student/settings", json={"parent_pin": "0000", "settings": {}}).status_code == 403
+    r = kid.put("/api/student/settings", json={"parent_pin": "2468", "settings": {"strictness": "test", "colors": {"stroke": "#123456", "paper": "javascript:"}}})
+    assert r.json["settings"]["strictness"] == "test" and r.json["settings"]["colors"]["stroke"] == "#123456"
+    assert r.json["settings"]["colors"]["paper"] == "#fffdf6"
+
+
+def test_picture_pin_login(app, adult):
+    g = adult.post("/api/groups", json={"name": "Class 3A"}).json["group"]
+    st = adult.post(f"/api/groups/{g['id']}/students", json={"nickname": "Panda"}).json["student"]
+    adult.patch(f"/api/students/{st['id']}", json={"pin": [1, 2, 3, 4]})
+    kid = app.test_client()
+    lst = kid.get(f"/api/auth/join/{g['join_code'].lower()}").json
+    assert lst["students"][0]["has_pin"] is True
+    assert kid.post("/api/auth/student/pin", json={"join_code": g["join_code"], "student_id": st["id"], "pin": [4, 3, 2, 1]}).status_code == 401
+    assert kid.post("/api/auth/student/pin", json={"join_code": g["join_code"], "student_id": st["id"], "pin": [1, 2, 3, 4]}).status_code == 200
+    assert kid.get("/api/me").json["student"]["id"] == st["id"]
+
+
+def test_other_adults_cannot_touch(app, adult):
+    set_ids = seed_sets(adult)
+    other = app.test_client()
+    other.post("/api/auth/register", json={"email": "t@example.com", "password": "password123", "invite_code": "letmein"})
+    assert other.get(f"/api/sets/{set_ids[0]}").status_code == 404
+    assert other.put(f"/api/sets/{set_ids[0]}", json={"title": "x"}).status_code == 404
+    assert other.post("/api/auth/register", json={"email": "x@example.com", "password": "password123", "invite_code": "wrong"}).status_code == 403
+
+
+def test_zhuyin_and_validation(adult):
+    r = adult.post("/api/zhuyin", json={"text": "毯子"}).json
+    assert [c["zhuyin"] for c in r["chars"]] == ["ㄊㄢˇ", "˙ㄗ"]
+    assert adult.post("/api/sets", json={"title": "bad", "items": [{"char": "a"}]}).status_code == 400
+    r = adult.post("/api/sets", json={"title": "auto", "items": [{"char": "國", "words": [{"word": "國家"}]}]})
+    assert r.json["set"]["items"][0]["zhuyin"] == "ㄍㄨㄛˊ"
+    assert r.json["set"]["items"][0]["words"][0]["zhuyin"] == ["ㄍㄨㄛˊ", "ㄐㄧㄚ"]
+
+
+def test_frontend_served(app):
+    c = app.test_client()
+    r = c.get("/practice/1")
+    assert r.status_code in (200, 503)
+    assert c.get("/api/nope").status_code == 404

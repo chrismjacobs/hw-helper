@@ -1,0 +1,40 @@
+import os
+from datetime import timedelta
+from pathlib import Path
+
+from dotenv import load_dotenv
+
+ROOT = Path(__file__).resolve().parent.parent
+load_dotenv(ROOT / ".env")  # never overrides variables already set in the environment
+
+
+def _db_url() -> str:
+    url = os.environ.get("DATABASE_URL", "").strip()
+    if not url:
+        return f"sqlite:///{ROOT / 'instance' / 'dev.sqlite'}"
+    # Use the psycopg 3 driver for Postgres URLs.
+    for prefix in ("postgres://", "postgresql://"):
+        if url.startswith(prefix):
+            return "postgresql+psycopg://" + url[len(prefix):]
+    return url
+
+
+class Config:
+    SECRET_KEY = os.environ.get("SECRET_KEY") or "dev-only-change-me"
+    SQLALCHEMY_DATABASE_URI = _db_url()
+    SQLALCHEMY_ENGINE_OPTIONS = {"pool_pre_ping": True, "pool_recycle": 280}
+
+    SESSION_COOKIE_HTTPONLY = True
+    SESSION_COOKIE_SAMESITE = "Lax"
+    SESSION_COOKIE_SECURE = bool(os.environ.get("RENDER"))  # Render sets RENDER=true
+    PERMANENT_SESSION_LIFETIME = timedelta(days=365)
+    MAX_CONTENT_LENGTH = 15 * 1024 * 1024  # scan uploads
+
+    FRONTEND_DIST = Path(os.environ.get("FRONTEND_DIST", ROOT / "frontend" / "dist"))
+    STROKE_DATA_DIR = Path(os.environ.get("STROKE_DATA_DIR",
+                                          ROOT / "frontend" / "node_modules" / "hanzi-writer-data"))
+
+    S3_BUCKET = os.environ.get("S3_BUCKET") or os.environ.get("AWS_S3_BUCKET")
+    S3_REGION = os.environ.get("AWS_S3_REGION") or os.environ.get("AWS_REGION")
+    ANTHROPIC_MODEL = os.environ.get("ANTHROPIC_MODEL", "claude-opus-5-5")
+    INVITE_CODE = os.environ.get("INVITE_CODE")  # adult self-registration only when set

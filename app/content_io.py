@@ -1,0 +1,114 @@
+"""Serialising sets and applying nested edits.
+
+One code path is used by the set editor, the seed loader and the scan review screen. Edits are
+diff-applied (rows with an `id` are updated, rows without are created, missing rows are deleted)
+so item/word ids stay stable and practice history keeps pointing at the right target.
+"""
+from __future__ import annotations
+
+from flask import abort
+
+from .extensions import db
+from .models import ItemWord, SetItem, VocabSet
+from .strokes import is_hanzi
+from .zhuyin import suggest
+
+
+def word_out(w: ItemWord) -> dict:
+    return {"id": w.id, "word": w.word, "zhuyin": list(w.zhuyin or []), "meaning": w.meaning, "sort": w.sort}
+
+
+def item_out(i: SetItem) -> dict:
+    return {"id": i.id, "char": i.char, "zhuyin": i.zhuyin, "meaning": i.meaning, "sort": i.sort,
+            "words": [word_out(w) for w in i.words]}
+
+
+def set_out(s: VocabSet, full: bool = True) -> dict:
+    d = {"id": s.id, "title": s.title, "unit": s.unit, "shared": s.shared, "owner_id": s.owner_id,
+         "updated_at": s.updated_at.isoformat() if s.updated_at else None, "item_count": len(s.items)}
+    if full:
+        d["items"] = [item_out(i) for i in s.items]
+    else:
+        d["chars"] = "".join(i.char for i in s.items)
+    return d
+
+
+def _str(v, max_len: int, what: str) -> str:
+    if v is None:
+        return ""
+    if not isinstance(v, str):
+        abort(400, f"{what} must be text.")
+    v = v.strip()
+    if len(v) > max_len:
+        abort(400, f"{what} is too long.")
+    return v
+
+
+def _clean_word(raw: dict) -> dict:
+    word = _str(raw.get("word"), 8, "Word")
+    chars = list(word)
+    if not 1 <= len(chars) <= 8 or not all(is_hanzi(c) for c in chars):
+        abort(400, f"Word '{word}' must be 1–8 Chinese characters.")
+    zy = raw.get("zhuyin")
+    if isinstance(zy, str):
+        zy = zy.split()
+    if not isinstance(zy, list) or len(zy) != len(chars) or not all(isinstance(z, str) and z.strip() for z in zy):
+        zy = [x["zhuyin"] for x in suggest(word)]  # fill gaps; the adult confirms in the editor
+    return {"word": word, "zhuyin": [_str(z, 16, "Zhuyin") for z in zy],
+            "meaning": _str(raw.get("meaning"), 200, "Meaning")}
+
+
+def _clean_item(raw: dict) -> dict:
+    char = _str(raw.get("char"), 1, "Character")
+    if not is_hanzi(char):
+        abort(400, "Each main character must be one Chinese character.")
+    zy = _str(raw.get("zhuyin"), 32, "Zhuyin") or suggest(char)[0]["zhuyin"]
+    words = raw.get("words") or []
+    if not isinstance(words, list) or len(words) > 6:
+        abort(400, "Up to 6 words per character.")
+    return {"char": char, "zhuyin": zy, "meaning": _str(raw.get("meaning"), 200, "Meaning"),
+            "words": [{**_clean_word(w), "id": w.get("id")} for w in words if isinstance(w, dict)]}
+
+
+def apply_set(vs: VocabSet, data: dict) -> VocabSet:
+    """Apply {title, unit, shared, items:[{id?, char, zhuyin, meaning, words:[{id?, ...}]}]}."""
+    if "title" in data:
+        vs.title = _str(data.get("title"), 200, "Title") or "未命名"
+    if "unit" in data:
+        u = data.get("unit")
+        vs.unit = u if isinstance(u, int) and not isinstance(u, bool) else None
+    if isinstance(data.get("shared"), bool):
+        vs.shared = data["shared"]
+    if "items" not in data:
+        return vs
+    raw_items = data["items"]
+    if not isinstance(raw_items, list) or len(raw_items) > 60:
+        abort(400, "Items must be a list (max 60).")
+
+    existing = {i.id: i for i in vs.items}
+    keep: list[SetItem] = []
+    for sort, raw in enumerate(r for r in raw_items if isinstance(r, dict)):
+        clean = _clean_item(raw)
+        item = existing.pop(raw.get("id"), None) if raw.get("id") else None
+        if item is None:
+            item = SetItem(char=clean["char"])
+        item.char, item.zhuyin, item.meaning, item.sort = clean["char"], clean["zhuyin"], clean["meaning"], sort
+        old_words = {w.id: w for w in item.words}
+        new_words = []
+        for wsort, wc in enumerate(clean["words"]):
+            w = old_words.pop(wc["id"], None) if wc["id"] else None
+            if w is None:
+                w = ItemWord()
+            w.word, w.zhuyin, w.meaning, w.sort = wc["word"], wc["zhuyin"], wc["meaning"], wsort
+            new_words.append(w)
+        item.words = new_words  # delete-orphan removes words that were dropped
+        keep.append(item)
+    vs.items = keep  # delete-orphan removes items that were dropped
+    return vs
+
+
+def create_set(owner_id: int, data: dict) -> VocabSet:
+    vs = VocabSet(owner_id=owner_id, title="未命名")
+    db.session.add(vs)
+    apply_set(vs, data)
+    return vs

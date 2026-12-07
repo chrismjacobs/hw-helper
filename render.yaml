@@ -1,0 +1,32 @@
+# Render blueprint: one web service — Flask serves the JSON API and the built Vue PWA.
+services:
+  - type: web
+    name: shengzi-practice
+    runtime: python
+    plan: free # free instances sleep when idle; the offline-first PWA hides that from the child
+    buildCommand: pip install -r requirements.txt && cd frontend && npm ci && npm run build
+    startCommand: flask db upgrade && gunicorn wsgi:app --workers 2 --threads 4 --timeout 120
+    healthCheckPath: /api/me
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.8
+      - key: NODE_VERSION
+        value: "20"
+      - key: FLASK_APP
+        value: wsgi
+      - key: SECRET_KEY
+        generateValue: true
+      - key: DATABASE_URL # a *new* database in the existing Neon project (not the shared default DB)
+        sync: false
+      - key: AWS_ACCESS_KEY_ID
+        sync: false
+      - key: AWS_SECRET_ACCESS_KEY
+        sync: false
+      - key: S3_BUCKET
+        sync: false
+      - key: AWS_S3_REGION
+        sync: false
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: INVITE_CODE # optional: lets other parents/teachers self-register
+        sync: false

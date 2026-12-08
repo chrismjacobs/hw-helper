@@ -3,6 +3,7 @@ import { computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { offline, sync, bestFor, bestOf, readyOffline } from '../../lib/offline.js'
 import { clauses, keyOf, paraTarget, storyTarget } from '../../lib/reading.js'
+import { markTokens, sentences, tokens } from '../../lib/english.js'
 import { session } from '../../session.js'
 import Zhuyin from '../../components/Zhuyin.vue'
 
@@ -26,6 +27,7 @@ function setStars(s) {
 // 課文 exercises: 排 per paragraph that splits into 2+ sentences, 填 per paragraph with 生字,
 // and putting the whole story's paragraphs in order.
 function readingStars(s) {
+  if (s.lang === 'en') return storyStars(s)
   const mains = new Set(s.items.map((it) => it.char))
   const ps = s.reading?.paragraphs || []
   let got = 0
@@ -38,6 +40,23 @@ function readingStars(s) {
   if (ps.length > 1) { got += bestOf(keyOf(storyTarget(s.id)), 'order'); max += 3 }
   return { got, max }
 }
+
+// English story: Order per paragraph with 2+ sentences, Fill per paragraph with spelling words.
+function storyStars(s) {
+  const ps = s.reading?.paragraphs || []
+  let got = 0
+  let max = 0
+  ps.forEach((p, n) => {
+    const k = keyOf(paraTarget(s.id, n))
+    if (sentences(p.text).length >= 2) { got += bestOf(k, 'order'); max += 3 }
+    if (markTokens(tokens(p.text), s.items).some(Boolean)) { got += bestOf(k, 'gap'); max += 3 }
+  })
+  if (ps.length > 1) { got += bestOf(keyOf(storyTarget(s.id)), 'order'); max += 3 }
+  return { got, max }
+}
+
+const practicePath = (s) => (s.lang === 'en' ? `/spell/${s.id}` : `/practice/${s.id}`)
+const storyPath = (s) => (s.lang === 'en' ? `/story/${s.id}` : `/reading/${s.id}`)
 
 function daysUntil(d) {
   if (!d) return null
@@ -104,15 +123,18 @@ onMounted(async () => {
       </h2>
       <div class="sets">
         <div v-for="sid in d.set_ids.filter((id) => setsById[id])" :key="sid" class="setwrap">
-          <router-link :to="`/practice/${sid}`" class="set">
-            <div class="title zh">{{ setsById[sid].title }}</div>
-            <div class="chars zh">
+          <router-link :to="practicePath(setsById[sid])" class="set" :class="{ en: setsById[sid].lang === 'en' }">
+            <div class="title" :class="{ zh: setsById[sid].lang !== 'en' }">
+              <span v-if="setsById[sid].lang === 'en'" class="badge lang">EN</span>{{ setsById[sid].title }}
+            </div>
+            <div v-if="setsById[sid].lang === 'en'" class="chars">{{ setsById[sid].items.length }} spelling words · 拼字</div>
+            <div v-else class="chars zh">
               <Zhuyin v-for="it in setsById[sid].items.slice(0, 8)" :key="it.id" :syl="it.zhuyin" :size="14" />
             </div>
             <div class="score">⭐ {{ setStars(setsById[sid]).got }} / {{ setStars(setsById[sid]).max }}</div>
           </router-link>
-          <router-link v-if="setsById[sid].reading" :to="`/reading/${sid}`" class="story-link zh">
-            📖 課文 {{ setsById[sid].reading.title }}
+          <router-link v-if="setsById[sid].reading" :to="storyPath(setsById[sid])" class="story-link" :class="{ zh: setsById[sid].lang !== 'en' }">
+            📖 {{ setsById[sid].lang === 'en' ? 'Story' : '課文' }} {{ setsById[sid].reading.title }}
             <span class="score">⭐ {{ readingStars(setsById[sid]).got }} / {{ readingStars(setsById[sid]).max }}</span>
           </router-link>
         </div>
@@ -143,6 +165,7 @@ h2 { font-size: 26px; display: flex; gap: 10px; align-items: center; flex-wrap: 
 .set { flex: 1; display: flex; flex-direction: column; gap: 8px; background: var(--card); border-radius: 18px; padding: 18px; min-height: 140px; text-decoration: none; color: var(--ink); box-shadow: 0 4px 0 var(--line) }
 .set:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--line) }
 .title { font-size: 24px; font-weight: 700; color: var(--green) }
+.lang { margin-right: 8px; vertical-align: middle; font-size: 13px; background: var(--word); color: #fff }
 .chars { display: flex; gap: 6px; flex-wrap: wrap; color: var(--soft) }
 .score { margin-top: auto; font-weight: 600; font-size: 18px }
 footer { margin-top: 32px }

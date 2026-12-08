@@ -46,7 +46,7 @@ function mergeBest(server) {
 
 export function bestFor(key) {
   const m = offline.best[key] || {}
-  return Math.max(m.trace || 0, m.write || 0)
+  return Math.max(m.trace || 0, m.write || 0, m.spell || 0) // spell: English words
 }
 
 // Best stars for one mode, e.g. bestOf('para:1203', 'gap') for a 課文 exercise.

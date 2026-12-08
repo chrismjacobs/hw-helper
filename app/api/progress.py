@@ -31,7 +31,7 @@ def progress():
                                              "write_mistakes": 0, "last": None})
         st["best"][mode] = best or 0
         st["attempts"] += n
-        if mode == "write":
+        if mode in ("write", "spell"):  # from memory: 寫 for 生字, spell for English words
             st["write_attempts"] += n
             st["write_mistakes"] += mistakes or 0
         last = last.isoformat() if hasattr(last, "isoformat") else (str(last) if last else None)
@@ -47,7 +47,7 @@ def progress():
         best = st.get("best", {})
         wa = st.get("write_attempts", 0)
         return {"type": kind, "id": obj.id, "label": label, "zhuyin": zhuyin, "set": set_title,
-                "best_write": best.get("write", 0), "best_trace": best.get("trace", 0),
+                "best_write": max(best.get("write", 0), best.get("spell", 0)), "best_trace": best.get("trace", 0),
                 "attempts": st.get("attempts", 0),
                 "avg_write_mistakes": round(st.get("write_mistakes", 0) / wa, 1) if wa else None,
                 "last": st.get("last")}
@@ -59,7 +59,7 @@ def progress():
         paras = []
         for n, p in enumerate(vs.reading["paragraphs"]):
             best = stats.get(("para", vs.id * 100 + n), {}).get("best", {})
-            paras.append({"n": n, "start": p["text"][:12], "order": best.get("order"), "gap": best.get("gap")})
+            paras.append({"n": n, "start": p["text"][:28 if vs.lang == "en" else 12], "order": best.get("order"), "gap": best.get("gap")})
         st = stats.get(("story", vs.id), {})
         return {"set_id": vs.id, "set": vs.title, "title": vs.reading.get("title") or vs.title,
                 "sections": st.get("best", {}).get("order"), "paragraphs": paras}
@@ -72,6 +72,9 @@ def progress():
             if ds.set.reading and ds.set.reading.get("paragraphs"):
                 readings.append(reading_entry(ds.set))
             for item in ds.set.items:
+                if ds.set.lang == "en":  # English word: show its Chinese gloss where zhuyin would go
+                    entries.append(entry("item", item, item.char, item.meaning, ds.set.title))
+                    continue
                 entries.append(entry("item", item, item.char, item.zhuyin, ds.set.title))
                 for w in item.words:
                     entries.append(entry("word", w, w.word, " ".join(w.zhuyin or []), ds.set.title))

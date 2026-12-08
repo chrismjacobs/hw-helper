@@ -109,3 +109,34 @@ Newest last. See CLAUDE.md for the original brief.
   `order` / `gap`, and `story` (target_id = set_id) with mode `order`. Paragraph scores are keyed by
   position, so reordering paragraphs in the editor moves their history. Progress shows them in a
   separate 課文 section; the 生字 summary is unchanged.
+
+## 2026-12-09 — English spelling sets
+
+- **Separate sets, `sets.lang = 'en'`** (default `'zh'`), fixed at creation. An English set's items
+  are spelling words: `set_items.char` (widened to 32) holds the word, `meaning` a Chinese gloss, no
+  zhuyin, no 詞語. Its story is `sets.reading` with `paragraphs: [{text}]` (spaces kept, no zhuyin).
+  Kept in one table so decks, the bundle, attempts and progress work unchanged.
+- **Writing English: Scribble, one box per letter.** Tried on the iPad with a trial page: with one
+  letter per box Scribble has no word to guess, so it cannot autocorrect a misspelling. Boxes use
+  `inputmode="none"` and autocorrect/autocapitalize/spellcheck off. Two letters landing in one box
+  spill into the next.
+- **Judging a letter:** letters that differ only in size (c o s v w x z k p u) accept either case;
+  l/I/1/| and o/0 are look-alikes; full-width letters are normalised. A wrong case elsewhere is set by
+  the parent: `fix` (box turns amber with the right letter, no slip; the child sees it without a red
+  mark) or `count` (a slip).
+- **Settings `spelling`:** `case` fix|count, `feedback` each (check per letter, wrong letters shake and
+  clear) | end (check on Done, like a test), `spare` 0–3 extra boxes with `end` so the length is not
+  given away, `voice` en-GB|en-US, `show_meaning`. `hint_after_misses` applies per letter (the letter
+  shows faintly). Test mode hides 抄 Copy.
+- **Student screens:** `/spell/<set>`: 抄 Copy (word shown faintly, 1 star, stored as mode `trace`) and
+  拼 Spell (hear it, write it, mode `spell`; stars: no slips 3, up to a third of the letters 2, else
+  1). `/story/<set>`: Read (tap any word to hear it, spelling words in blue), Order (sentences split at
+  . ! ?, or the paragraphs), Fill (the first occurrence of each spelling word per paragraph is a
+  blank, heard then spelled). Story targets/modes are the same as 課文 (`para`/`story`, `order`/`gap`).
+  Spelling words match simple forms (steps, stepped, carpets) but only whole words ("so" ≠ "also").
+- **Progress:** `spell` counts as "from memory" alongside 寫; English rows show the Chinese meaning.
+  Slides skip English sets for now.
+- **Unit 9 English story:** a retelling of 赤腳國王 with one English spelling word per 生字 (9 core,
+  9 challenge). "Follow-me carpets" for 隨身地毯; it ends by saying they are shoes, which the Chinese
+  leaves for the reader to infer. Adapted from the publisher's text, so it lives in
+  `seed/private/english.json` (git-ignored) and `flask seed` loads it into a deck "English spelling".

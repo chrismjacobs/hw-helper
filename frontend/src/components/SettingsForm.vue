@@ -17,6 +17,7 @@ const PRESETS = {
 }
 const colorKeys = [['accent', 'App colour'], ['stroke', 'Stroke animation'], ['outline', 'Outline (trace)'], ['drawing', 'Pencil ink'], ['paper', 'Paper'], ['highlight', 'Hint highlight']]
 if (!s.colors.accent) s.colors.accent = '#2f7d5a'
+s.spelling = { case: 'fix', feedback: 'each', spare: 0, voice: 'en-GB', show_meaning: true, ...(s.spelling || {}) }
 </script>
 
 <template>
@@ -72,6 +73,35 @@ if (!s.colors.accent) s.colors.accent = '#2f7d5a'
     </fieldset>
 
     <fieldset>
+      <legend>English spelling 英文拼字</legend>
+      <label>Wrong capital or small letter (e.g. B for b)
+        <select v-model="s.spelling.case">
+          <option value="fix">Fix it gently: the box turns amber and shows the right letter, no slip</option>
+          <option value="count">Count it as a slip</option>
+        </select>
+      </label>
+      <label>When to check the letters
+        <select v-model="s.spelling.feedback">
+          <option value="each">Each letter as it is written (practice)</option>
+          <option value="end">All at once on Done, like a test</option>
+        </select>
+      </label>
+      <label :class="{ off: s.spelling.feedback !== 'end' }">Extra empty boxes, so the number of boxes doesn't give the word's length away (only with "on Done")
+        <select v-model.number="s.spelling.spare" :disabled="s.spelling.feedback !== 'end'">
+          <option :value="0">None</option><option :value="1">1</option><option :value="2">2</option><option :value="3">3</option>
+        </select>
+      </label>
+      <label>Read-aloud voice
+        <select v-model="s.spelling.voice">
+          <option value="en-GB">British English</option>
+          <option value="en-US">American English</option>
+        </select>
+      </label>
+      <label class="check"><input v-model="s.spelling.show_meaning" type="checkbox"> Show the Chinese meaning while spelling</label>
+      <p class="muted note">The hint setting above (misses before a hint) also applies per letter: the letter then shows faintly. Pure test mode hides 抄 Copy.</p>
+    </fieldset>
+
+    <fieldset>
       <legend>寫 mode and other</legend>
       <label class="check"><input v-model="s.write_mode.show_meaning" type="checkbox"> Show the English meaning in 寫 mode</label>
       <label class="check" :class="{ off: s.test_only }"><input v-model="s.write_mode.faint_outline" type="checkbox" :disabled="s.test_only"> Show a very faint outline in 寫 mode</label>
@@ -89,6 +119,7 @@ label { display: flex; flex-direction: column; gap: 4px; font-size: 15px; color:
 label.check { flex-direction: row; align-items: center; gap: 10px; color: var(--ink); min-height: 44px }
 label.check input { width: 24px; height: 24px; flex: none }
 .off { opacity: .5 }
+.note { margin: 0; font-size: 14px }
 .colors { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px }
 input[type=color] { width: 100%; height: 44px; border: 2px solid var(--line); border-radius: 10px; padding: 2px; background: var(--field) }
 select, input[type=number] { font: inherit; color: var(--ink); background: var(--field); border: 2px solid var(--line); border-radius: 10px; padding: 8px; min-height: 44px }

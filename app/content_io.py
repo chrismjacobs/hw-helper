@@ -6,6 +6,8 @@ so item/word ids stay stable and practice history keeps pointing at the right ta
 """
 from __future__ import annotations
 
+import re
+
 from flask import abort
 
 from .extensions import db
@@ -25,13 +27,14 @@ def item_out(i: SetItem) -> dict:
 
 def set_out(s: VocabSet, full: bool = True) -> dict:
     d = {"id": s.id, "title": s.title, "unit": s.unit, "shared": s.shared, "owner_id": s.owner_id,
+         "lang": s.lang or "zh",
          "updated_at": s.updated_at.isoformat() if s.updated_at else None, "item_count": len(s.items),
          "has_reading": bool(s.reading and s.reading.get("paragraphs"))}
     if full:
         d["items"] = [item_out(i) for i in s.items]
         d["reading"] = s.reading or None
     else:
-        d["chars"] = "".join(i.char for i in s.items)
+        d["chars"] = (", " if s.lang == "en" else "").join(i.char for i in s.items)
     return d
 
 
@@ -60,7 +63,21 @@ def _clean_word(raw: dict) -> dict:
             "meaning": _str(raw.get("meaning"), 200, "Meaning")}
 
 
-def _clean_item(raw: dict) -> dict:
+LANGS = ("zh", "en")
+# An English spelling word: letters, optionally joined by an apostrophe or hyphen (don't, follow-me).
+EN_WORD = re.compile(r"^[A-Za-z]+(?:['’-][A-Za-z]+)*$")
+
+
+def _clean_en_item(raw: dict) -> dict:
+    word = _str(raw.get("char"), 32, "Word").replace("’", "'")
+    if not EN_WORD.match(word):
+        abort(400, f"'{word}' must be one English word (letters only).")
+    return {"char": word, "zhuyin": "", "meaning": _str(raw.get("meaning"), 200, "Meaning"), "words": []}
+
+
+def _clean_item(raw: dict, lang: str = "zh") -> dict:
+    if lang == "en":
+        return _clean_en_item(raw)
     char = _str(raw.get("char"), 1, "Character")
     if not is_hanzi(char):
         abort(400, "Each main character must be one Chinese character.")
@@ -76,11 +93,14 @@ MAX_PARAGRAPHS = 40
 MAX_PARAGRAPH_CHARS = 600
 
 
-def clean_reading(raw) -> dict | None:
+def clean_reading(raw, lang: str = "zh") -> dict | None:
     """{title, author, paragraphs: [{text, zhuyin: [...]}]} → cleaned, or None for no reading.
 
     `zhuyin` holds one string per character of `text` ("" for punctuation). If it is missing or no
-    longer lines up with the text, it is re-suggested; the adult corrects it in the editor."""
+    longer lines up with the text, it is re-suggested; the adult corrects it in the editor.
+    English readings keep single spaces between words and have no zhuyin."""
+    if lang == "en":
+        return _clean_en_reading(raw)
     if raw is None:
         return None
     if not isinstance(raw, dict):
@@ -107,10 +127,36 @@ def clean_reading(raw) -> dict | None:
             "author": _str(raw.get("author"), 60, "Author"), "paragraphs": out}
 
 
+MAX_EN_PARAGRAPH_CHARS = 2000
+
+
+def _clean_en_reading(raw) -> dict | None:
+    if raw is None:
+        return None
+    if not isinstance(raw, dict):
+        abort(400, "Reading must be an object.")
+    paras = raw.get("paragraphs") or []
+    if not isinstance(paras, list) or len(paras) > MAX_PARAGRAPHS:
+        abort(400, f"Reading: up to {MAX_PARAGRAPHS} paragraphs.")
+    out = []
+    for p in paras:
+        if not isinstance(p, dict):
+            continue
+        t = " ".join(_str(p.get("text"), MAX_EN_PARAGRAPH_CHARS, "Paragraph").split())
+        if t:
+            out.append({"text": t})
+    if not out:
+        return None
+    return {"title": _str(raw.get("title"), 60, "Reading title"),
+            "author": _str(raw.get("author"), 60, "Author"), "paragraphs": out}
+
+
 def apply_set(vs: VocabSet, data: dict) -> VocabSet:
-    """Apply {title, unit, shared, reading?, items:[{id?, char, zhuyin, meaning, words:[{id?, ...}]}]}."""
+    """Apply {title, unit, shared, reading?, items:[{id?, char, zhuyin, meaning, words:[{id?, ...}]}]}.
+    `lang` is set by create_set only: changing it later would turn every item invalid."""
+    lang = vs.lang or "zh"
     if "reading" in data:
-        vs.reading = clean_reading(data.get("reading"))
+        vs.reading = clean_reading(data.get("reading"), lang)
     if "title" in data:
         vs.title = _str(data.get("title"), 200, "Title") or "未命名"
     if "unit" in data:
@@ -127,7 +173,7 @@ def apply_set(vs: VocabSet, data: dict) -> VocabSet:
     existing = {i.id: i for i in vs.items}
     keep: list[SetItem] = []
     for sort, raw in enumerate(r for r in raw_items if isinstance(r, dict)):
-        clean = _clean_item(raw)
+        clean = _clean_item(raw, lang)
         item = existing.pop(raw.get("id"), None) if raw.get("id") else None
         if item is None:
             item = SetItem(char=clean["char"])
@@ -147,7 +193,10 @@ def apply_set(vs: VocabSet, data: dict) -> VocabSet:
 
 
 def create_set(owner_id: int, data: dict) -> VocabSet:
-    vs = VocabSet(owner_id=owner_id, title="未命名")
+    lang = data.get("lang", "zh")
+    if lang not in LANGS:
+        abort(400, "lang must be 'zh' or 'en'.")
+    vs = VocabSet(owner_id=owner_id, title="未命名", lang=lang)
     db.session.add(vs)
     apply_set(vs, data)
     return vs

@@ -147,19 +147,43 @@ function fromScan(ex) {
   }
 }
 
+// --- English sets: spelling words (with a Chinese meaning) and a story without zhuyin ---------------
+const isEn = computed(() => s.value?.lang === 'en')
+const bulk = ref('')
+function addBulk() {
+  const words = bulk.value.split(/[\s,;、，]+/).map((w) => w.trim()).filter(Boolean)
+  const have = new Set(s.value.items.map((i) => i.char.toLowerCase()))
+  for (const w of words) if (!have.has(w.toLowerCase())) { s.value.items.push({ char: w, zhuyin: '', meaning: '', words: [] }); have.add(w.toLowerCase()) }
+  s.value.items = s.value.items.filter((i) => i.char || i.meaning)
+  bulk.value = ''
+}
+function onEnPara(n) {
+  const list = s.value.reading.paragraphs
+  const parts = list[n].text.split(/\n\s*\n|\n/).map((t) => t.replace(/\s+/g, ' ').trim()).filter(Boolean)
+  if (parts.length > 1) list.splice(n, 1, ...parts.map((t) => ({ text: t })))
+}
+// Spelling words that never appear in the story (simple forms such as steps / stepped count).
+const SUFFIXES = ['', 's', 'es', 'ed', 'd', 'ing', 'er', 'est']
+const storyWords = computed(() => new Set((s.value?.reading?.paragraphs || []).flatMap((p) => p.text.toLowerCase().match(/[a-z]+(?:'[a-z]+)*/g) || [])))
+function inStory(w) {
+  w = w.toLowerCase()
+  return [...storyWords.value].some((t) => t.startsWith(w) && (SUFFIXES.includes(t.slice(w.length)) || (t[w.length] === w.at(-1) && SUFFIXES.includes(t.slice(w.length + 1)))))
+}
+
 async function save() {
   error.value = ''
   saving.value = true
   const rd = s.value.reading
-  const paras = rd.paragraphs.filter((p) => p.text).map((p) => ({ text: p.text, zhuyin: [...p.zhuyin] }))
+  const paras = rd.paragraphs.filter((p) => p.text).map((p) => (isEn.value ? { text: p.text } : { text: p.text, zhuyin: [...p.zhuyin] }))
   const payload = {
     title: s.value.title, unit: s.value.unit === '' || s.value.unit == null ? null : +s.value.unit, shared: !!s.value.shared,
     reading: paras.length ? { title: rd.title, author: rd.author, paragraphs: paras } : null,
     items: s.value.items.filter((i) => i.char).map((i) => ({
-      id: i.id, char: i.char, zhuyin: i.zhuyin, meaning: i.meaning,
-      words: i.words.filter((w) => w.word).map((w) => ({ id: w.id, word: w.word, zhuyin: w.zhuyin, meaning: w.meaning })),
+      id: i.id, char: i.char.trim(), zhuyin: i.zhuyin, meaning: i.meaning,
+      words: (i.words || []).filter((w) => w.word).map((w) => ({ id: w.id, word: w.word, zhuyin: w.zhuyin, meaning: w.meaning })),
     })),
   }
+  if (!props.id) payload.lang = s.value.lang || 'zh'
   try {
     const r = props.id ? await put(`/sets/${props.id}`, payload) : await post('/sets', payload)
     msg.value = 'Saved ✓'
@@ -178,8 +202,10 @@ onMounted(async () => {
   } else if (route.query.fromScan) {
     const scan = (await get(`/scans/${route.query.fromScan}`)).scan
     s.value = markLoaded(fromScan(scan.extracted || {}))
+  } else if (route.query.lang === 'en') {
+    s.value = { lang: 'en', title: '', unit: null, shared: false, items: [], reading: { title: '', author: '', paragraphs: [{ text: '' }] } }
   } else {
-    s.value = { title: '', unit: null, shared: false, items: [blankItem()], reading: { title: '', author: '', paragraphs: [] } }
+    s.value = { lang: 'zh', title: '', unit: null, shared: false, items: [blankItem()], reading: { title: '', author: '', paragraphs: [] } }
   }
 })
 </script>
@@ -187,7 +213,7 @@ onMounted(async () => {
 <template>
   <div class="admin">
     <AdminNav />
-    <h1>{{ props.id ? 'Edit set' : route.query.fromScan ? 'Review scanned worksheet' : 'New set' }}</h1>
+    <h1>{{ props.id ? (isEn ? 'Edit English set' : 'Edit set') : route.query.fromScan ? 'Review scanned worksheet' : isEn ? 'New English set' : 'New set' }}</h1>
     <div v-if="route.query.fromScan" class="card warn">
       <p><b>Check everything before saving.</b> Children's handwriting is often ambiguous and some words may have been written in zhuyin. Items marked ⚠ were uncertain.</p>
       <p v-if="scanNotes" class="zh">{{ scanNotes }}</p>
@@ -200,6 +226,7 @@ onMounted(async () => {
         <label class="check"><input v-model="s.shared" type="checkbox" :disabled="readOnly"> Share with other adults</label>
       </div>
 
+      <template v-if="!isEn">
       <div v-for="(item, i) in s.items" :key="item.id || 'n' + i" class="card item" :class="{ uncertain: item.uncertain }">
         <div class="row">
           <label>生字 <input v-model="item.char" class="char zh" maxlength="2" :disabled="readOnly" @change="onChar(item)"></label>
@@ -270,14 +297,63 @@ onMounted(async () => {
         <button v-if="!readOnly" class="pill small" @click="s.reading.paragraphs.push(blankPara())">+ Paragraph 段落</button>
       </div>
 
+      </template>
+
+      <template v-else>
+        <div class="card en">
+          <h2>Spelling words <span class="muted small">(English set)</span></h2>
+          <p class="muted">One English word each. The meaning is shown in Chinese while spelling (optional).
+            Words marked "not in story" won't become blanks in the story's Fill exercise.</p>
+          <div v-for="(item, i) in s.items" :key="item.id || 'n' + i" class="row enword">
+            <span class="muted">{{ i + 1 }}</span>
+            <label>Word <input v-model="item.char" class="wordin" maxlength="32" autocapitalize="off" autocorrect="off" spellcheck="false" :disabled="readOnly"></label>
+            <label class="grow">中文 Meaning <input v-model="item.meaning" class="zh" maxlength="200" :disabled="readOnly"></label>
+            <span v-if="item.char && s.reading.paragraphs.some((p) => p.text) && !inStory(item.char)" class="badge">not in story</span>
+            <div v-if="!readOnly" class="row tools">
+              <button class="pill small" title="Move up" @click="move(s.items, i, -1)">↑</button>
+              <button class="pill small" title="Move down" @click="move(s.items, i, 1)">↓</button>
+              <button class="pill small danger" @click="s.items.splice(i, 1)">✕</button>
+            </div>
+          </div>
+          <div v-if="!readOnly" class="row">
+            <button class="pill small" @click="s.items.push({ char: '', zhuyin: '', meaning: '', words: [] })">+ Word</button>
+            <input v-model="bulk" class="grow" placeholder="Or type several words: hot, cool, warm" autocapitalize="off" autocorrect="off" spellcheck="false" @keydown.enter="addBulk">
+            <button class="pill small" :disabled="!bulk.trim()" @click="addBulk">Add words</button>
+          </div>
+        </div>
+
+        <div class="card reading">
+          <h2>Story <span class="muted small">(optional)</span></h2>
+          <p class="muted">For the Read, Order and Fill exercises. One paragraph per box (pasting text with line breaks
+            splits it). Sentences end at . ! or ? for Order. Every spelling word in the story (also forms like
+            steps / stepped) becomes a blank in Fill.</p>
+          <div class="row">
+            <label class="grow">Title <input v-model="s.reading.title" maxlength="60" :disabled="readOnly"></label>
+            <label class="grow">Author / source <input v-model="s.reading.author" maxlength="60" :disabled="readOnly"></label>
+          </div>
+          <div v-for="(p, n) in s.reading.paragraphs" :key="n" class="para">
+            <div class="row top">
+              <b>{{ n + 1 }}</b>
+              <textarea v-model="p.text" rows="3" maxlength="2000" :disabled="readOnly" @change="onEnPara(n)"></textarea>
+              <div v-if="!readOnly" class="row tools">
+                <button class="pill small" title="Move up" @click="move(s.reading.paragraphs, n, -1)">↑</button>
+                <button class="pill small" title="Move down" @click="move(s.reading.paragraphs, n, 1)">↓</button>
+                <button class="pill small danger" @click="s.reading.paragraphs.splice(n, 1)">✕</button>
+              </div>
+            </div>
+          </div>
+          <button v-if="!readOnly" class="pill small" @click="s.reading.paragraphs.push({ text: '' })">+ Paragraph</button>
+        </div>
+      </template>
+
       <div v-if="!readOnly" class="row">
         <button class="pill primary" :disabled="saving" @click="save">{{ saving ? 'Saving…' : 'Save set' }}</button>
         <span v-if="msg" class="badge ok">{{ msg }}</span>
         <span v-if="error" class="error">{{ error }}</span>
       </div>
-      <p class="muted">Tip: on iPad, write straight into any box with the Apple Pencil (Scribble). Zhuyin and meanings are suggested automatically. Check polyphonic characters such as 著, 更, 子.</p>
-      <p v-if="meaningOff" class="muted">Meaning suggestions paused: {{ meaningOff }}</p>
-      <p class="muted small">Meanings from <a href="https://cc-cedict.org/" target="_blank" rel="noopener">CC-CEDICT</a>
+      <p v-if="!isEn" class="muted">Tip: on iPad, write straight into any box with the Apple Pencil (Scribble). Zhuyin and meanings are suggested automatically. Check polyphonic characters such as 著, 更, 子.</p>
+      <p v-if="meaningOff && !isEn" class="muted">Meaning suggestions paused: {{ meaningOff }}</p>
+      <p v-if="!isEn" class="muted small">Meanings from <a href="https://cc-cedict.org/" target="_blank" rel="noopener">CC-CEDICT</a>
         (<a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a>).</p>
     </template>
   </div>
@@ -301,6 +377,10 @@ onMounted(async () => {
 .para { display: flex; flex-direction: column; gap: 6px; border-top: 1px solid var(--line); padding-top: 10px }
 .top { align-items: flex-start }
 .para textarea { flex: 1; min-width: 240px; font-size: 20px; padding: 8px; border-radius: 10px; border: 1px solid var(--line); background: var(--field); color: var(--ink) }
+.en { margin-bottom: 14px; display: flex; flex-direction: column; gap: 10px }
+.en h2 { margin: 0 }
+.enword { align-items: end }
+.enword .wordin { font-size: 20px; width: 200px }
 .zygrid { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px }
 .zygrid label { align-items: center; gap: 2px; padding: 2px; border-radius: 8px }
 .zygrid label span { font-size: 22px; color: var(--ink) }

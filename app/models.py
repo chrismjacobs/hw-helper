@@ -83,7 +83,12 @@ class VocabSet(db.Model):
     title: Mapped[str] = mapped_column(String(200))
     unit: Mapped[Optional[int]] = mapped_column(Integer)
     shared: Mapped[bool] = mapped_column(Boolean, default=False)
+    # 'zh': 生字 set (items are single characters, each with words).
+    # 'en': English spelling set (items are English words in `char`, `meaning` holds a Chinese gloss,
+    # no words, no zhuyin). Fixed when the set is created.
+    lang: Mapped[str] = mapped_column(String(2), default="zh", server_default="zh")
     # The lesson's text (課文), optional: {title, author, paragraphs: [{text, zhuyin: [one per char]}]}.
+    # English sets: {title, author, paragraphs: [{text}]}.
     # Kept in the database only, never in the repo: textbook stories are the publisher's copyright.
     reading: Mapped[Optional[dict[str, Any]]] = mapped_column(JSONType)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
@@ -97,7 +102,7 @@ class SetItem(db.Model):
     __tablename__ = "set_items"
     id: Mapped[int] = mapped_column(primary_key=True)
     set_id: Mapped[int] = mapped_column(ForeignKey("sets.id", ondelete="CASCADE"), index=True)
-    char: Mapped[str] = mapped_column(String(1))
+    char: Mapped[str] = mapped_column(String(32))  # one hanzi, or the spelling word in an 'en' set
     zhuyin: Mapped[str] = mapped_column(String(32), default="")
     meaning: Mapped[str] = mapped_column(String(200), default="")
     sort: Mapped[int] = mapped_column(Integer, default=0)
@@ -173,7 +178,7 @@ class Attempt(db.Model):
     # item | word | para (target_id = set_id * 100 + paragraph index) | story (target_id = set_id)
     target_type: Mapped[str] = mapped_column(String(8))
     target_id: Mapped[int] = mapped_column(Integer)
-    mode: Mapped[str] = mapped_column(String(8))  # watch | trace | write | order | gap
+    mode: Mapped[str] = mapped_column(String(8))  # watch | trace | write | order | gap | spell (English)
     mistakes: Mapped[int] = mapped_column(Integer, default=0)
     stars: Mapped[int] = mapped_column(Integer, default=0)
     duration_ms: Mapped[int] = mapped_column(Integer, default=0)

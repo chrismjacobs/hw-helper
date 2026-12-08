@@ -26,7 +26,7 @@ const stars = (n) => '★'.repeat(n) + '☆'.repeat(3 - n)
       </div>
       <p class="muted">Weakest first: fewest stars from memory (寫), then most slips. Stars sync when the iPad is online.</p>
       <table>
-        <thead><tr><th>Target</th><th>Zhuyin</th><th>Set</th><th>寫 best</th><th>描</th><th>Avg slips (寫)</th><th>Attempts</th><th>Last</th></tr></thead>
+        <thead><tr><th>Target</th><th>Zhuyin / 中文</th><th>Set</th><th>寫 best</th><th>描</th><th>Avg slips (寫)</th><th>Attempts</th><th>Last</th></tr></thead>
         <tbody>
           <tr v-for="e in rows" :key="e.type + e.id">
             <td class="zh big">{{ e.label }}</td>

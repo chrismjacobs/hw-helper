@@ -43,7 +43,8 @@ def build_bundle(student: Student) -> dict:
         for ds in d.deck_sets:
             if ds.set_id not in sets:
                 sets[ds.set_id] = set_out(ds.set)
-    chars = {c for s in sets.values() for i in s["items"] for c in [i["char"], *"".join(w["word"] for w in i["words"])]}
+    chars = {c for s in sets.values() if s["lang"] == "zh"
+             for i in s["items"] for c in [i["char"], *"".join(w["word"] for w in i["words"])]}
     notices = {o.char: o.note for o in CharOverride.query.filter(CharOverride.char.in_(chars)).all() if o.note}
     content = {
         "student": student_json(student),
@@ -79,7 +80,9 @@ def bundle():
 # Reading (課文) exercises: 'para' = one paragraph (target_id = set_id * 100 + index), modes
 # 'order' (put its sentences in order) and 'gap' (write the missing 生字); 'story' = the whole
 # lesson (target_id = set_id), mode 'order' (put the paragraphs in order).
-MODES = {"watch", "trace", "write", "order", "gap"}
+# English sets: 'item' with 'trace' (copy the word while seeing it) and 'spell' (from the spoken
+# word only); 'para'/'story' as above, where 'gap' means spelling the missing words.
+MODES = {"watch", "trace", "write", "order", "gap", "spell"}
 TARGETS = {"item", "word", "para", "story"}
 
 

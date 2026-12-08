@@ -83,7 +83,7 @@ def delete_set(sid):
 @adult_required
 def add_item(sid):
     vs = own_set(sid)
-    clean = _clean_item(body())
+    clean = _clean_item(body(), vs.lang)
     item = SetItem(char=clean["char"], zhuyin=clean["zhuyin"], meaning=clean["meaning"], sort=len(vs.items))
     item.words = [ItemWord(word=w["word"], zhuyin=w["zhuyin"], meaning=w["meaning"], sort=n)
                   for n, w in enumerate(clean["words"])]
@@ -127,6 +127,8 @@ def delete_item(iid):
 @adult_required
 def add_word(iid):
     item = own_item(iid)
+    if item.set.lang == "en":
+        abort(400, "English spelling words have no 詞語.")
     clean = _clean_word(body())
     w = ItemWord(word=clean["word"], zhuyin=clean["zhuyin"], meaning=clean["meaning"], sort=len(item.words))
     item.words.append(w)

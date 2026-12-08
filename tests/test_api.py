@@ -165,6 +165,49 @@ def test_reading(app, adult):
     assert adult.put(f"/api/sets/{vs['id']}", json={"reading": None}).json["set"]["reading"] is None
 
 
+def test_english_set(app, adult):
+    """English sets: words as items, Chinese meanings, a story without zhuyin, spell attempts."""
+    payload = {"lang": "en", "title": "Unit 9", "unit": 9,
+               "items": [{"char": " barefoot ", "meaning": "赤腳"}, {"char": "don’t"}, {"char": "follow-me"}],
+               "reading": {"title": "The King", "paragraphs": [
+                   {"text": "In the  Barefoot\nKingdom,   everyone goes barefoot."}, {"text": "  "}]}}
+    vs = adult.post("/api/sets", json=payload).json["set"]
+    assert vs["lang"] == "en"
+    assert [i["char"] for i in vs["items"]] == ["barefoot", "don't", "follow-me"]
+    assert vs["items"][0]["meaning"] == "赤腳" and vs["items"][0]["zhuyin"] == "" and vs["items"][0]["words"] == []
+    assert vs["reading"]["paragraphs"] == [{"text": "In the Barefoot Kingdom, everyone goes barefoot."}]
+    assert adult.get("/api/sets").json["sets"][0]["chars"] == "barefoot, don't, follow-me"
+    # Not words: rejected. Chinese sets still refuse English.
+    assert adult.post("/api/sets", json={"lang": "en", "items": [{"char": "two words"}]}).status_code == 400
+    assert adult.post("/api/sets", json={"lang": "en", "items": [{"char": "國"}]}).status_code == 400
+    assert adult.post("/api/sets", json={"items": [{"char": "cat"}]}).status_code == 400
+    assert adult.post("/api/sets", json={"lang": "fr"}).status_code == 400
+    # lang cannot be changed afterwards; words cannot be added to English items.
+    assert adult.put(f"/api/sets/{vs['id']}", json={"lang": "zh"}).json["set"]["lang"] == "en"
+    assert adult.post(f"/api/items/{vs['items'][0]['id']}/words", json={"word": "赤腳"}).status_code == 400
+    item = adult.post(f"/api/sets/{vs['id']}/items", json={"char": "warm", "meaning": "暖和"})
+    assert item.status_code == 201 and item.json["item"]["char"] == "warm"
+
+    g = adult.post("/api/groups", json={"name": "家"}).json["group"]
+    st = adult.post(f"/api/groups/{g['id']}/students", json={"nickname": "小寶"}).json["student"]
+    deck = adult.post("/api/decks", json={"title": "English", "set_ids": [vs["id"]]}).json["deck"]
+    adult.post(f"/api/decks/{deck['id']}/assign", json={"group_id": g["id"]})
+    adult.put(f"/api/students/{st['id']}/settings", json={"spelling": {"case": "count", "feedback": "end", "spare": 9}})
+    kid = app.test_client()
+    kid.get(st["login_path"])
+    b = kid.get("/api/bundle").json
+    assert b["sets"][0]["lang"] == "en" and b["strokes"] == {}
+    assert b["settings"]["spelling"] == {"case": "count", "feedback": "end", "spare": 0, "voice": "en-GB",
+                                         "show_meaning": True}
+
+    a = {"id": str(uuid.uuid4()), "target_type": "item", "target_id": vs["items"][0]["id"], "mode": "spell",
+         "mistakes": 1, "stars": 2, "duration_ms": 1000}
+    assert len(kid.post("/api/attempts/batch", json={"attempts": [a]}).json["accepted"]) == 1
+    prog = adult.get(f"/api/progress?student_id={st['id']}").json
+    e = next(x for x in prog["entries"] if x["label"] == "barefoot")
+    assert e["best_write"] == 2 and e["zhuyin"] == "赤腳" and e["avg_write_mistakes"] == 1
+
+
 def test_seed_set_l9():
     """The 第九課 set: 18 生字, each with words that contain it."""
     data = json.loads((ROOT / "seed" / "sets.json").read_text(encoding="utf-8"))

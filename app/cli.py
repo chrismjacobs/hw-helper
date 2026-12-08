@@ -22,6 +22,13 @@ TAIWAN_NOTICES = {
 }
 
 
+def english_set(raw: dict) -> dict:
+    """English seed format → set payload. `words` is [{word, zh, ...}]: zh (the Chinese word it was
+    taken from) becomes the meaning; other fields (char, level) are notes for the adult."""
+    return {"lang": "en", "title": raw.get("title"), "unit": raw.get("unit"), "reading": raw.get("reading"),
+            "items": [{"char": w["word"], "meaning": w.get("zh", "")} for w in raw.get("words", [])]}
+
+
 def register_cli(app: Flask) -> None:
     @app.cli.command("create-adult")
     @click.argument("email")
@@ -56,9 +63,13 @@ def register_cli(app: Flask) -> None:
     @click.option("--readings", "readings_path", default=str(ROOT / "seed" / "private" / "readings.json"),
                   show_default=True,
                   help="Lesson texts (課文) keyed by set title; git-ignored because they are copyrighted.")
-    def seed(email: str, path: str, nickname: str | None, readings_path: str):
+    @click.option("--english", "english_path", default=str(ROOT / "seed" / "private" / "english.json"),
+                  show_default=True,
+                  help="English spelling sets with their story (adapted from lesson texts, so git-ignored).")
+    def seed(email: str, path: str, nickname: str | None, readings_path: str, english_path: str):
         """Load vocabulary sets from seed JSON for an existing adult (skips titles that already exist).
-        Lesson texts from the private readings file are added to matching sets that have none yet."""
+        Lesson texts from the private readings file are added to matching sets that have none yet.
+        English sets from the private English file go into their own deck, "English spelling"."""
         adult = Adult.query.filter_by(email=email.strip().lower()).first()
         if not adult:
             raise click.ClickException("Create the adult first: flask create-adult EMAIL")
@@ -80,6 +91,19 @@ def register_cli(app: Flask) -> None:
                 existing.reading = clean_reading(readings[existing.title])
                 click.echo(f"      + 課文 {existing.reading['title']}: {len(existing.reading['paragraphs'])} paragraphs")
 
+        en_sets = []
+        ep = Path(english_path)
+        for raw in json.loads(ep.read_text(encoding="utf-8-sig")).get("sets", []) if ep.exists() else []:
+            existing = VocabSet.query.filter_by(owner_id=adult.id, title=raw.get("title")).first()
+            if existing:
+                click.echo(f"skip  {raw.get('title')} (exists)")
+            else:
+                existing = create_set(adult.id, english_set(raw))
+                db.session.flush()
+                click.echo(f"added {existing.title}: {len(existing.items)} English words"
+                           + (f", story {len(existing.reading['paragraphs'])} paragraphs" if existing.reading else ""))
+            en_sets.append(existing)
+
         for char, note in TAIWAN_NOTICES.items():
             if not db.session.get(CharOverride, char):
                 db.session.add(CharOverride(char=char, note=note))
@@ -98,6 +122,16 @@ def register_cli(app: Flask) -> None:
                 deck.deck_sets = [DeckSet(set_id=s.id, sort=n) for n, s in enumerate(sets)]
                 deck.assignments = [DeckAssignment(group_id=group.id)]
                 db.session.add(deck)
+            if en_sets:
+                en_deck = Deck.query.filter_by(owner_id=adult.id, title="English spelling").first()
+                if not en_deck:
+                    en_deck = Deck(owner_id=adult.id, title="English spelling")
+                    en_deck.assignments = [DeckAssignment(group_id=group.id)]
+                    db.session.add(en_deck)
+                have = {ds.set_id for ds in en_deck.deck_sets}
+                for s in en_sets:
+                    if s.id not in have:
+                        en_deck.deck_sets.append(DeckSet(set_id=s.id, sort=len(en_deck.deck_sets)))
             db.session.commit()
             click.echo(f"group '{group.name}' join code {group.join_code}")
             click.echo(f"student login link: /api/auth/student/{student.login_token}")

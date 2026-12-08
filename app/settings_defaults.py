@@ -12,6 +12,14 @@ DEFAULT_SETTINGS = {
     "test_only": False,  # pure test: 寫 only, no 看/描, no faint outline (hints follow hint_after_misses)
     "sound": True,
     "handedness": "right",  # right: boards left, coach right · left: mirrored
+    # English spelling (one Scribble box per letter). hint_after_misses also applies per letter.
+    "spelling": {
+        "case": "fix",       # fix: wrong capital/small letter is corrected (amber), no slip · count: a slip
+        "feedback": "each",  # each: check every letter as it is written · end: check on Done
+        "spare": 0,          # extra empty boxes with feedback 'end', so the length is not given away
+        "voice": "en-GB",    # en-GB | en-US read-aloud voice
+        "show_meaning": True,  # show the Chinese meaning while spelling
+    },
 }
 
 _HEX = set("0123456789abcdefABCDEF")
@@ -52,4 +60,15 @@ def merge_settings(base: dict | None, update: dict | None = None) -> dict:
                 out[k] = src[k]
         if src.get("handedness") in ("right", "left"):
             out["handedness"] = src["handedness"]
+        sp = src.get("spelling") or {}
+        if sp.get("case") in ("fix", "count"):
+            out["spelling"]["case"] = sp["case"]
+        if sp.get("feedback") in ("each", "end"):
+            out["spelling"]["feedback"] = sp["feedback"]
+        if _is_int(sp.get("spare")) and 0 <= sp["spare"] <= 3:
+            out["spelling"]["spare"] = sp["spare"]
+        if sp.get("voice") in ("en-GB", "en-US"):
+            out["spelling"]["voice"] = sp["voice"]
+        if isinstance(sp.get("show_meaning"), bool):
+            out["spelling"]["show_meaning"] = sp["show_meaning"]
     return out

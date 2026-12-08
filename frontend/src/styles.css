@@ -5,11 +5,12 @@
   --line: #b9dcc9; --star: #ff9a1f; --stroke: #e8770e; --red: #c8463a; --card: #ffffff; --outline: #d9d3c4;
   /* Text fields: separate from --paper (the 田字格 colour, which a parent may keep light in dark mode). */
   --field: #fffdf6;
+  --word: #2a6db5; /* 課文: 生字 words in blue, as in the textbook */
 }
 :root[data-theme=dark] {
   color-scheme: dark;
   --bg: #0f1f18; --ink: #eef3ea; --soft: #a9bdb0; --green: #5cc08f; --deep: #2a6b4c; --line: #2f5a45;
-  --red: #ff7a6b; --card: #1b3326; --field: #10261b;
+  --red: #ff7a6b; --card: #1b3326; --field: #10261b; --word: #7db7f5;
 }
 * { box-sizing: border-box; min-width: 0 }
 html, body { margin: 0 }

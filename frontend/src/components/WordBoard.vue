@@ -8,6 +8,7 @@ const props = defineProps({
   chars: { type: Array, required: true },
   settings: { type: Object, required: true },
   loader: { type: Function, required: true },
+  maxSize: { type: Number, default: 680 }, // largest square (px) for a single character
 })
 
 const wrap = ref(null)
@@ -22,7 +23,7 @@ const n = computed(() => props.chars.length)
 const multi = computed(() => n.value > 1)
 const size = computed(() => {
   const h = Math.max(window.innerHeight - 220, 300)
-  return Math.floor(Math.max(110, Math.min(n.value === 1 ? 680 : 300, (width.value - 10 * (n.value - 1)) / n.value, h)))
+  return Math.floor(Math.max(110, Math.min(n.value === 1 ? props.maxSize : 300, (width.value - 10 * (n.value - 1)) / n.value, h)))
 })
 const colors = computed(() => props.settings.colors)
 const hint = computed(() => (props.settings.hint_after_misses > 0 ? props.settings.hint_after_misses : false))

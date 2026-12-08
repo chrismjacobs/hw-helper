@@ -40,6 +40,26 @@ const stars = (n) => '★'.repeat(n) + '☆'.repeat(3 - n)
           </tr>
         </tbody>
       </table>
+
+      <template v-if="data.readings?.length">
+        <h2>課文 Lesson texts</h2>
+        <p class="muted">排 = put the sentences of a paragraph in order · 填 = write the missing 生字 from zhuyin · 段落排序 = put the paragraphs in order.</p>
+        <div v-for="r in data.readings" :key="r.set_id" class="card rd">
+          <div class="row"><b class="zh">{{ r.title }}</b><span class="muted zh">{{ r.set }}</span>
+            <span class="badge zh">段落排序 <span class="stars">{{ r.sections == null ? '—' : stars(r.sections) }}</span></span></div>
+          <table>
+            <thead><tr><th>段</th><th>Starts with</th><th>排 Order</th><th>填 Fill</th></tr></thead>
+            <tbody>
+              <tr v-for="p in r.paragraphs" :key="p.n">
+                <td class="zh">{{ p.n + 1 }}</td>
+                <td class="zh">{{ p.start }}…</td>
+                <td class="stars">{{ p.order == null ? '—' : stars(p.order) }}</td>
+                <td class="stars">{{ p.gap == null ? '—' : stars(p.gap) }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </template>
     </template>
   </div>
 </template>
@@ -47,4 +67,5 @@ const stars = (n) => '★'.repeat(n) + '☆'.repeat(3 - n)
 <style scoped>
 .big { font-size: 24px }
 .stars { color: var(--star); letter-spacing: 2px }
+.rd { margin-bottom: 12px }
 </style>

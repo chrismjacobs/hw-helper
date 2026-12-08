@@ -9,7 +9,7 @@ from flask import Flask
 from werkzeug.security import generate_password_hash
 
 from .config import ROOT
-from .content_io import create_set
+from .content_io import clean_reading, create_set
 from .extensions import db
 from .models import Adult, CharOverride, Deck, DeckAssignment, DeckSet, Group, Student, VocabSet
 from .security import hash_device_pin
@@ -53,23 +53,32 @@ def register_cli(app: Flask) -> None:
     @click.option("--file", "path", default=str(ROOT / "seed" / "sets.json"), show_default=True)
     @click.option("--student", "nickname", default=None,
                   help="Also create a group + student with this nickname, and a deck of the seeded sets.")
-    def seed(email: str, path: str, nickname: str | None):
-        """Load vocabulary sets from seed JSON for an existing adult (skips titles that already exist)."""
+    @click.option("--readings", "readings_path", default=str(ROOT / "seed" / "private" / "readings.json"),
+                  show_default=True,
+                  help="Lesson texts (課文) keyed by set title; git-ignored because they are copyrighted.")
+    def seed(email: str, path: str, nickname: str | None, readings_path: str):
+        """Load vocabulary sets from seed JSON for an existing adult (skips titles that already exist).
+        Lesson texts from the private readings file are added to matching sets that have none yet."""
         adult = Adult.query.filter_by(email=email.strip().lower()).first()
         if not adult:
             raise click.ClickException("Create the adult first: flask create-adult EMAIL")
         data = json.loads(Path(path).read_text(encoding="utf-8"))
+        rp = Path(readings_path)
+        readings = json.loads(rp.read_text(encoding="utf-8")).get("readings", {}) if rp.exists() else {}
         sets = []
         for raw in data.get("sets", []):
             existing = VocabSet.query.filter_by(owner_id=adult.id, title=raw.get("title")).first()
             if existing:
                 click.echo(f"skip  {raw.get('title')} (exists)")
                 sets.append(existing)
-                continue
-            vs = create_set(adult.id, raw)
-            db.session.flush()
-            sets.append(vs)
-            click.echo(f"added {vs.title}: {len(vs.items)} characters")
+            else:
+                existing = create_set(adult.id, raw)
+                db.session.flush()
+                sets.append(existing)
+                click.echo(f"added {existing.title}: {len(existing.items)} characters")
+            if existing.title in readings and not existing.reading:
+                existing.reading = clean_reading(readings[existing.title])
+                click.echo(f"      + 課文 {existing.reading['title']}: {len(existing.reading['paragraphs'])} paragraphs")
 
         for char, note in TAIWAN_NOTICES.items():
             if not db.session.get(CharOverride, char):

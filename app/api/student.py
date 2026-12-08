@@ -76,8 +76,11 @@ def bundle():
     return resp
 
 
-MODES = {"watch", "trace", "write"}
-TARGETS = {"item", "word"}
+# Reading (課文) exercises: 'para' = one paragraph (target_id = set_id * 100 + index), modes
+# 'order' (put its sentences in order) and 'gap' (write the missing 生字); 'story' = the whole
+# lesson (target_id = set_id), mode 'order' (put the paragraphs in order).
+MODES = {"watch", "trace", "write", "order", "gap"}
+TARGETS = {"item", "word", "para", "story"}
 
 
 def _parse_dt(v):

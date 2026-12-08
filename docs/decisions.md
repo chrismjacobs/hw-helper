@@ -83,3 +83,29 @@ Newest last. See CLAUDE.md for the original brief.
 - **Editor refresh rule:** when a character or word changes, zhuyin is always re-suggested; the
   meaning is filled if empty or still the previous suggestion, so a meaning typed by hand is kept.
   Opening an existing set changes nothing.
+
+## 2026-12-08 — 第九課 set and 課文 (lesson text) exercises
+
+- **New seed set "第九課 赤腳國王"** (unit 9): the 18 生字 from the textbook page, with the words the
+  lesson text highlights. Where only a single character is highlighted, it is extended to the
+  surrounding words, as the teacher circles them (熱 → 又熱又燙, 更 → 更快樂, 壞 → 壞了). Readings follow
+  the textbook (一定 ㄧˊ, 暖和 ˙ㄏㄨㄛ, 舒服 ㄈㄨˊ). All editable in the set editor. The old 第二單元 /
+  新單元 sets are kept.
+- **`sets.reading` (JSON, nullable):** `{title, author, paragraphs: [{text, zhuyin: [one per char]}]}`.
+  Zhuyin is suggested by pypinyin and corrected by the adult per character (set editor → 課文 →
+  Check zhuyin). pypinyin 0.55 does not apply 一/不 tone changes, so those are fixed by hand.
+- **Copyright:** lesson texts belong to the publisher. They are never committed: the 第九課 text
+  lives in `seed/private/readings.json` (git-ignored, loaded by `flask seed` into sets with the same
+  title) or is entered in the set editor. `text_book/` scans are git-ignored too.
+- **Student 課文 screen** (`/reading/<set_id>`, 📖 on the home card):
+  - 讀 Read: vertical text like the book, zhuyin on/off, text size, 生字 words in blue; tap a 生字
+    to practise it; read-aloud with the iPad's zh-TW voice (no score).
+  - 排 Order: tap a paragraph's sentences in order (clauses split at ，。！？：；, very short ones
+    joined), or the whole story's paragraphs in order. Stars: no wrong taps 3, up to a third of the
+    pieces 2, else 1. Builds the memory of the story that exam questions rely on.
+  - 填 Fill: every occurrence of a 生字 in a paragraph is a blank showing only its zhuyin; the child
+    writes each from memory in a 田字格. Stars use the 寫 rules for the number of blanks.
+- **Attempts:** `target_type` `para` (target_id = set_id × 100 + paragraph index) with modes
+  `order` / `gap`, and `story` (target_id = set_id) with mode `order`. Paragraph scores are keyed by
+  position, so reordering paragraphs in the editor moves their history. Progress shows them in a
+  separate 課文 section; the 生字 summary is unchanged.

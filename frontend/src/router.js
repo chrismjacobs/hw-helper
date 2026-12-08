@@ -4,6 +4,7 @@ import { session, refreshMe } from './session.js'
 const routes = [
   { path: '/', name: 'home', component: () => import('./views/student/Home.vue'), meta: { student: true } },
   { path: '/practice/:setId', name: 'practice', component: () => import('./views/student/Practice.vue'), meta: { student: true }, props: true },
+  { path: '/reading/:setId', name: 'reading', component: () => import('./views/student/Reading.vue'), meta: { student: true }, props: true },
   { path: '/parent', name: 'parent-gate', component: () => import('./views/student/ParentGate.vue'), meta: { student: true } },
   { path: '/join', name: 'join', component: () => import('./views/student/Join.vue') },
 

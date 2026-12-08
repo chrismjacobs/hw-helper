@@ -447,6 +447,369 @@
      ]
     }
    ]
+  },
+  {
+   "title": "第九課 赤腳國王",
+   "unit": 9,
+   "items": [
+    {
+     "char": "赤",
+     "zhuyin": "ㄔˋ",
+     "meaning": "red; bare",
+     "sort": 0,
+     "words": [
+      {
+       "word": "赤腳",
+       "zhuyin": [
+        "ㄔˋ",
+        "ㄐㄧㄠˇ"
+       ],
+       "meaning": "barefoot"
+      },
+      {
+       "word": "赤腳國王",
+       "zhuyin": [
+        "ㄔˋ",
+        "ㄐㄧㄠˇ",
+        "ㄍㄨㄛˊ",
+        "ㄨㄤˊ"
+       ],
+       "meaning": "the Barefoot King"
+      }
+     ]
+    },
+    {
+     "char": "國",
+     "zhuyin": "ㄍㄨㄛˊ",
+     "meaning": "country, kingdom",
+     "sort": 1,
+     "words": [
+      {
+       "word": "國王",
+       "zhuyin": [
+        "ㄍㄨㄛˊ",
+        "ㄨㄤˊ"
+       ],
+       "meaning": "king"
+      },
+      {
+       "word": "赤腳國",
+       "zhuyin": [
+        "ㄔˋ",
+        "ㄐㄧㄠˇ",
+        "ㄍㄨㄛˊ"
+       ],
+       "meaning": "the Barefoot Kingdom"
+      }
+     ]
+    },
+    {
+     "char": "熱",
+     "zhuyin": "ㄖㄜˋ",
+     "meaning": "hot",
+     "sort": 2,
+     "words": [
+      {
+       "word": "又熱又燙",
+       "zhuyin": [
+        "ㄧㄡˋ",
+        "ㄖㄜˋ",
+        "ㄧㄡˋ",
+        "ㄊㄤˋ"
+       ],
+       "meaning": "hot and scorching"
+      }
+     ]
+    },
+    {
+     "char": "宮",
+     "zhuyin": "ㄍㄨㄥ",
+     "meaning": "palace",
+     "sort": 3,
+     "words": [
+      {
+       "word": "王宮",
+       "zhuyin": [
+        "ㄨㄤˊ",
+        "ㄍㄨㄥ"
+       ],
+       "meaning": "royal palace"
+      },
+      {
+       "word": "宮裡",
+       "zhuyin": [
+        "ㄍㄨㄥ",
+        "ㄌㄧˇ"
+       ],
+       "meaning": "in the palace"
+      }
+     ]
+    },
+    {
+     "char": "涼",
+     "zhuyin": "ㄌㄧㄤˊ",
+     "meaning": "cool",
+     "sort": 4,
+     "words": [
+      {
+       "word": "涼快",
+       "zhuyin": [
+        "ㄌㄧㄤˊ",
+        "ㄎㄨㄞˋ"
+       ],
+       "meaning": "nice and cool"
+      }
+     ]
+    },
+    {
+     "char": "踩",
+     "zhuyin": "ㄘㄞˇ",
+     "meaning": "to step on",
+     "sort": 5,
+     "words": [
+      {
+       "word": "踩高蹺",
+       "zhuyin": [
+        "ㄘㄞˇ",
+        "ㄍㄠ",
+        "ㄑㄧㄠ"
+       ],
+       "meaning": "to walk on stilts"
+      },
+      {
+       "word": "踩過",
+       "zhuyin": [
+        "ㄘㄞˇ",
+        "ㄍㄨㄛˋ"
+       ],
+       "meaning": "to have stepped on"
+      }
+     ]
+    },
+    {
+     "char": "毯",
+     "zhuyin": "ㄊㄢˇ",
+     "meaning": "blanket, rug",
+     "sort": 6,
+     "words": [
+      {
+       "word": "地毯",
+       "zhuyin": [
+        "ㄉㄧˋ",
+        "ㄊㄢˇ"
+       ],
+       "meaning": "carpet"
+      },
+      {
+       "word": "隨身地毯",
+       "zhuyin": [
+        "ㄙㄨㄟˊ",
+        "ㄕㄣ",
+        "ㄉㄧˋ",
+        "ㄊㄢˇ"
+       ],
+       "meaning": "a carpet you take with you"
+      }
+     ]
+    },
+    {
+     "char": "暖",
+     "zhuyin": "ㄋㄨㄢˇ",
+     "meaning": "warm",
+     "sort": 7,
+     "words": [
+      {
+       "word": "暖和",
+       "zhuyin": [
+        "ㄋㄨㄢˇ",
+        "˙ㄏㄨㄛ"
+       ],
+       "meaning": "warm, cosy"
+      },
+      {
+       "word": "十分暖和",
+       "zhuyin": [
+        "ㄕˊ",
+        "ㄈㄣ",
+        "ㄋㄨㄢˇ",
+        "˙ㄏㄨㄛ"
+       ],
+       "meaning": "very warm"
+      }
+     ]
+    },
+    {
+     "char": "馬",
+     "zhuyin": "ㄇㄚˇ",
+     "meaning": "horse",
+     "sort": 8,
+     "words": [
+      {
+       "word": "馬車",
+       "zhuyin": [
+        "ㄇㄚˇ",
+        "ㄔㄜ"
+       ],
+       "meaning": "horse-drawn carriage"
+      }
+     ]
+    },
+    {
+     "char": "壞",
+     "zhuyin": "ㄏㄨㄞˋ",
+     "meaning": "bad; broken",
+     "sort": 9,
+     "words": [
+      {
+       "word": "壞了",
+       "zhuyin": [
+        "ㄏㄨㄞˋ",
+        "˙ㄌㄜ"
+       ],
+       "meaning": "broke down"
+      }
+     ]
+    },
+    {
+     "char": "難",
+     "zhuyin": "ㄋㄢˊ",
+     "meaning": "difficult",
+     "sort": 10,
+     "words": [
+      {
+       "word": "難走",
+       "zhuyin": [
+        "ㄋㄢˊ",
+        "ㄗㄡˇ"
+       ],
+       "meaning": "hard to walk on"
+      }
+     ]
+    },
+    {
+     "char": "定",
+     "zhuyin": "ㄉㄧㄥˋ",
+     "meaning": "fixed; certain",
+     "sort": 11,
+     "words": [
+      {
+       "word": "一定",
+       "zhuyin": [
+        "ㄧˊ",
+        "ㄉㄧㄥˋ"
+       ],
+       "meaning": "certainly, surely"
+      }
+     ]
+    },
+    {
+     "char": "更",
+     "zhuyin": "ㄍㄥˋ",
+     "meaning": "even more",
+     "sort": 12,
+     "words": [
+      {
+       "word": "更快樂",
+       "zhuyin": [
+        "ㄍㄥˋ",
+        "ㄎㄨㄞˋ",
+        "ㄌㄜˋ"
+       ],
+       "meaning": "even happier"
+      }
+     ]
+    },
+    {
+     "char": "隨",
+     "zhuyin": "ㄙㄨㄟˊ",
+     "meaning": "to follow",
+     "sort": 13,
+     "words": [
+      {
+       "word": "隨身",
+       "zhuyin": [
+        "ㄙㄨㄟˊ",
+        "ㄕㄣ"
+       ],
+       "meaning": "carried with you"
+      },
+      {
+       "word": "隨身地毯",
+       "zhuyin": [
+        "ㄙㄨㄟˊ",
+        "ㄕㄣ",
+        "ㄉㄧˋ",
+        "ㄊㄢˇ"
+       ],
+       "meaning": "a carpet you take with you"
+      }
+     ]
+    },
+    {
+     "char": "主",
+     "zhuyin": "ㄓㄨˇ",
+     "meaning": "master; main",
+     "sort": 14,
+     "words": [
+      {
+       "word": "主意",
+       "zhuyin": [
+        "ㄓㄨˇ",
+        "ㄧˋ"
+       ],
+       "meaning": "idea, plan"
+      }
+     ]
+    },
+    {
+     "char": "法",
+     "zhuyin": "ㄈㄚˇ",
+     "meaning": "method, way",
+     "sort": 15,
+     "words": [
+      {
+       "word": "想法",
+       "zhuyin": [
+        "ㄒㄧㄤˇ",
+        "ㄈㄚˇ"
+       ],
+       "meaning": "idea, way of thinking"
+      }
+     ]
+    },
+    {
+     "char": "於",
+     "zhuyin": "ㄩˊ",
+     "meaning": "at, in",
+     "sort": 16,
+     "words": [
+      {
+       "word": "於是",
+       "zhuyin": [
+        "ㄩˊ",
+        "ㄕˋ"
+       ],
+       "meaning": "so, and then"
+      }
+     ]
+    },
+    {
+     "char": "舒",
+     "zhuyin": "ㄕㄨ",
+     "meaning": "to stretch; easy",
+     "sort": 17,
+     "words": [
+      {
+       "word": "舒服",
+       "zhuyin": [
+        "ㄕㄨ",
+        "ㄈㄨˊ"
+       ],
+       "meaning": "comfortable"
+      }
+     ]
+    }
+   ]
   }
  ],
  "notes": [

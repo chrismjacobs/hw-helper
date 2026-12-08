@@ -83,6 +83,9 @@ class VocabSet(db.Model):
     title: Mapped[str] = mapped_column(String(200))
     unit: Mapped[Optional[int]] = mapped_column(Integer)
     shared: Mapped[bool] = mapped_column(Boolean, default=False)
+    # The lesson's text (課文), optional: {title, author, paragraphs: [{text, zhuyin: [one per char]}]}.
+    # Kept in the database only, never in the repo: textbook stories are the publisher's copyright.
+    reading: Mapped[Optional[dict[str, Any]]] = mapped_column(JSONType)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
 
@@ -167,9 +170,10 @@ class Attempt(db.Model):
     __tablename__ = "attempts"
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True)  # generated on the client
     student_id: Mapped[int] = mapped_column(ForeignKey("students.id", ondelete="CASCADE"), index=True)
-    target_type: Mapped[str] = mapped_column(String(8))  # item | word
+    # item | word | para (target_id = set_id * 100 + paragraph index) | story (target_id = set_id)
+    target_type: Mapped[str] = mapped_column(String(8))
     target_id: Mapped[int] = mapped_column(Integer)
-    mode: Mapped[str] = mapped_column(String(8))  # watch | trace | write
+    mode: Mapped[str] = mapped_column(String(8))  # watch | trace | write | order | gap
     mistakes: Mapped[int] = mapped_column(Integer, default=0)
     stars: Mapped[int] = mapped_column(Integer, default=0)
     duration_ms: Mapped[int] = mapped_column(Integer, default=0)

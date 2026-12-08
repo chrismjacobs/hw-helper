@@ -1,7 +1,7 @@
 <script setup>
 // 看 Watch · 描 Trace · 寫 Write for one set, in character mode or word mode (ported from prototype/index.html).
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import WordBoard from '../../components/WordBoard.vue'
 import ModeSteps from '../../components/ModeSteps.vue'
 import StarBar from '../../components/StarBar.vue'
@@ -12,6 +12,7 @@ import * as snd from '../../lib/sound.js'
 
 const props = defineProps({ setId: { type: String, required: true } })
 const router = useRouter()
+const route = useRoute()
 
 const set = computed(() => offline.bundle?.sets.find((s) => String(s.id) === props.setId))
 const testOnly = computed(() => !!offline.bundle?.settings?.test_only)
@@ -168,6 +169,9 @@ watch(targetKey, async () => {
 
 onMounted(() => {
   if (!set.value) { router.replace('/'); return }
+  // Opened from a 生字 tapped in the 課文 (?item=<id>): start on that character.
+  const from = items.value.findIndex((it) => String(it.id) === route.query.item)
+  if (from >= 0) { idx.value = from; view.value = 'char'; persist() }
   if (idx.value >= items.value.length) idx.value = 0
   setMode(startMode())
 })
@@ -186,6 +190,7 @@ function maskWord(w) {
       <div class="left">
         <router-link to="/" class="pill" aria-label="Back">←</router-link>
         <h1 class="zh">{{ set.title }}</h1>
+        <router-link v-if="set.reading" :to="`/reading/${set.id}`" class="pill zh">📖 課文</router-link>
       </div>
       <div class="hr">
         <div class="tabs zh" role="group" aria-label="模式">

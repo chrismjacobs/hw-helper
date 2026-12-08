@@ -52,11 +52,25 @@ def progress():
                 "avg_write_mistakes": round(st.get("write_mistakes", 0) / wa, 1) if wa else None,
                 "last": st.get("last")}
 
+    readings = []
+
+    def reading_entry(vs):
+        """課文 exercises: best stars per paragraph for 排句子 (order) and 填空 (gap), plus 排段落."""
+        paras = []
+        for n, p in enumerate(vs.reading["paragraphs"]):
+            best = stats.get(("para", vs.id * 100 + n), {}).get("best", {})
+            paras.append({"n": n, "start": p["text"][:12], "order": best.get("order"), "gap": best.get("gap")})
+        st = stats.get(("story", vs.id), {})
+        return {"set_id": vs.id, "set": vs.title, "title": vs.reading.get("title") or vs.title,
+                "sections": st.get("best", {}).get("order"), "paragraphs": paras}
+
     for d in decks:
         for ds in d.deck_sets:
             if ds.set_id in seen:
                 continue
             seen.add(ds.set_id)
+            if ds.set.reading and ds.set.reading.get("paragraphs"):
+                readings.append(reading_entry(ds.set))
             for item in ds.set.items:
                 entries.append(entry("item", item, item.char, item.zhuyin, ds.set.title))
                 for w in item.words:
@@ -70,4 +84,4 @@ def progress():
                             "mastered": sum(1 for e in entries if e["best_write"] == 3),
                             "not_started": sum(1 for e in entries if e["attempts"] == 0),
                             "stars": sum(e["best_write"] for e in entries), "max_stars": total * 3},
-                   entries=entries)
+                   entries=entries, readings=readings)

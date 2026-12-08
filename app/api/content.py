@@ -298,7 +298,7 @@ def strokes(char):
 @bp.post("/zhuyin")
 @adult_required
 def zhuyin():
-    t = text(body(), "text", 40, required=True)
+    t = text(body(), "text", 600, required=True)  # up to a whole 課文 paragraph
     return jsonify(chars=suggest(t))
 
 

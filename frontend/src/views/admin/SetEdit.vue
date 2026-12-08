@@ -78,8 +78,55 @@ function markLoaded(set) {
     i._text = i.char
     for (const w of i.words || []) w._text = w.word
   }
+  set.reading = set.reading || { title: '', author: '', paragraphs: [] }
+  for (const p of set.reading.paragraphs) p._text = p.text
   return set
 }
+
+// --- 課文 (lesson text) ---------------------------------------------------------------------------
+// One box per paragraph. Pasting text with line breaks splits it into paragraphs. Zhuyin is
+// suggested per paragraph; when a paragraph is edited, zhuyin already checked for the unchanged
+// start and end of the text is kept, and only the changed middle is re-suggested.
+function blankPara() { return { text: '', zhuyin: [] } }
+
+async function onPara(n) {
+  const list = s.value.reading.paragraphs
+  const parts = list[n].text.split(/\n+/).map((t) => t.replace(/\s+/g, '')).filter(Boolean)
+  if (parts.length > 1) {
+    list.splice(n, 1, ...parts.map((t) => ({ text: t, zhuyin: [] })))
+    for (let k = n; k < n + parts.length; k++) await suggestPara(list[k])
+    return
+  }
+  list[n].text = parts[0] || ''
+  await suggestPara(list[n])
+}
+
+async function suggestPara(p) {
+  const t = p.text
+  if (p._text === t) return
+  const oldChars = [...(p._text || '')]
+  const oldZy = p.zhuyin || []
+  p._text = t
+  if (!t) { p.zhuyin = []; return }
+  const zy = await suggest(t)
+  if (p._text !== t) return
+  const chars = [...t]
+  let a = 0
+  while (a < chars.length && a < oldChars.length && chars[a] === oldChars[a]) a++
+  let b = 0
+  while (b < chars.length - a && b < oldChars.length - a && chars[chars.length - 1 - b] === oldChars[oldChars.length - 1 - b]) b++
+  p.zhuyin = chars.map((_, i) => (i < a ? oldZy[i] : i >= chars.length - b ? oldZy[oldChars.length - (chars.length - i)] : zy[i]) ?? zy[i] ?? '')
+}
+
+// Opening the zhuyin check loads the reading options for each character (to flag polyphones).
+async function loadOptions(p, e) {
+  if (e.target.open && p.text && !p._opts) { p._opts = true; await suggest(p.text) }
+}
+// pypinyin lists rare extra readings for most characters, so ⚠ is limited to common 破音字 in
+// primary-school texts (plus 一 and 不, whose tone changes in context).
+const POLYPHONES = new Set([...'一不了的得地著和都便長樂行重還為種教看要好少分相差當朝藏覺數假應空背調傳強發中只會更那哪個麼子們說興正參乾倒處乘曾單量轉夫露薄血削給呢吧啊兒頭裡上下來過起去面'])
+const isPoly = (c) => c === '一' || c === '不' || (POLYPHONES.has(c) && (options.value[c] || []).length > 1)
+const readingChars = computed(() => [...new Set((s.value?.reading?.paragraphs || []).flatMap((p) => [...p.text]).filter(isHanzi))])
 
 function move(list, i, d) {
   const j = i + d
@@ -103,8 +150,11 @@ function fromScan(ex) {
 async function save() {
   error.value = ''
   saving.value = true
+  const rd = s.value.reading
+  const paras = rd.paragraphs.filter((p) => p.text).map((p) => ({ text: p.text, zhuyin: [...p.zhuyin] }))
   const payload = {
     title: s.value.title, unit: s.value.unit === '' || s.value.unit == null ? null : +s.value.unit, shared: !!s.value.shared,
+    reading: paras.length ? { title: rd.title, author: rd.author, paragraphs: paras } : null,
     items: s.value.items.filter((i) => i.char).map((i) => ({
       id: i.id, char: i.char, zhuyin: i.zhuyin, meaning: i.meaning,
       words: i.words.filter((w) => w.word).map((w) => ({ id: w.id, word: w.word, zhuyin: w.zhuyin, meaning: w.meaning })),
@@ -129,7 +179,7 @@ onMounted(async () => {
     const scan = (await get(`/scans/${route.query.fromScan}`)).scan
     s.value = markLoaded(fromScan(scan.extracted || {}))
   } else {
-    s.value = { title: '', unit: null, shared: false, items: [blankItem()] }
+    s.value = { title: '', unit: null, shared: false, items: [blankItem()], reading: { title: '', author: '', paragraphs: [] } }
   }
 })
 </script>
@@ -183,6 +233,44 @@ onMounted(async () => {
 
       <div v-if="!readOnly" class="row">
         <button class="pill" @click="s.items.push(blankItem())">+ Character</button>
+      </div>
+
+      <div class="card reading">
+        <h2>課文 Lesson text <span class="muted small">(optional)</span></h2>
+        <p class="muted">For the 讀 Read, 排 Order and 填 Fill exercises. Write or paste the text, one paragraph per box
+          (pasting text with line breaks splits it into paragraphs). Open "Check zhuyin" and compare with the textbook:
+          ⚠ marks characters with more than one reading, and tone changes of 一 and 不 are not suggested automatically.
+          Every occurrence of a 生字 becomes a blank in 填 Fill.</p>
+        <div class="row">
+          <label class="grow">Title 題目 <input v-model="s.reading.title" class="zh" maxlength="60" :disabled="readOnly"></label>
+          <label class="grow">Author 作者 <input v-model="s.reading.author" class="zh" maxlength="60" :disabled="readOnly"></label>
+        </div>
+        <div v-for="(p, n) in s.reading.paragraphs" :key="n" class="para">
+          <div class="row top">
+            <b class="zh">第{{ n + 1 }}段</b>
+            <textarea v-model="p.text" class="zh" rows="3" maxlength="2000" :disabled="readOnly" @change="onPara(n)"></textarea>
+            <div v-if="!readOnly" class="row tools">
+              <button class="pill small" title="Move up" @click="move(s.reading.paragraphs, n, -1)">↑</button>
+              <button class="pill small" title="Move down" @click="move(s.reading.paragraphs, n, 1)">↓</button>
+              <button class="pill small danger" @click="s.reading.paragraphs.splice(n, 1)">✕</button>
+            </div>
+          </div>
+          <details v-if="p.text" @toggle="loadOptions(p, $event)">
+            <summary>Check zhuyin 注音</summary>
+            <div class="zygrid">
+              <template v-for="(c, i) in [...p.text]">
+                <label v-if="isHanzi(c)" :key="i" :class="{ poly: isPoly(c) }"><span class="zh">{{ c }}{{ isPoly(c) ? ' ⚠' : '' }}</span>
+                  <input v-model="p.zhuyin[i]" class="zh" :list="'rzy-' + c" :disabled="readOnly">
+                </label>
+              </template>
+            </div>
+          </details>
+        </div>
+        <datalist v-for="c in readingChars" :id="'rzy-' + c" :key="c"><option v-for="o in options[c] || []" :key="o" :value="o" /></datalist>
+        <button v-if="!readOnly" class="pill small" @click="s.reading.paragraphs.push(blankPara())">+ Paragraph 段落</button>
+      </div>
+
+      <div v-if="!readOnly" class="row">
         <button class="pill primary" :disabled="saving" @click="save">{{ saving ? 'Saving…' : 'Save set' }}</button>
         <span v-if="msg" class="badge ok">{{ msg }}</span>
         <span v-if="error" class="error">{{ error }}</span>
@@ -207,4 +295,15 @@ onMounted(async () => {
 .zys { display: flex; gap: 6px; flex-wrap: wrap }
 .tools { margin-left: auto }
 .warn { border-left: 6px solid var(--star); margin-bottom: 14px }
+.reading { margin: 14px 0; display: flex; flex-direction: column; gap: 12px }
+.reading h2 { margin: 0 }
+.small { font-size: 14px }
+.para { display: flex; flex-direction: column; gap: 6px; border-top: 1px solid var(--line); padding-top: 10px }
+.top { align-items: flex-start }
+.para textarea { flex: 1; min-width: 240px; font-size: 20px; padding: 8px; border-radius: 10px; border: 1px solid var(--line); background: var(--field); color: var(--ink) }
+.zygrid { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px }
+.zygrid label { align-items: center; gap: 2px; padding: 2px; border-radius: 8px }
+.zygrid label span { font-size: 22px; color: var(--ink) }
+.zygrid label.poly { background: rgba(255, 154, 31, .25) }
+.zygrid input { width: 72px; text-align: center; padding: 4px }
 </style>

@@ -25,9 +25,11 @@ def item_out(i: SetItem) -> dict:
 
 def set_out(s: VocabSet, full: bool = True) -> dict:
     d = {"id": s.id, "title": s.title, "unit": s.unit, "shared": s.shared, "owner_id": s.owner_id,
-         "updated_at": s.updated_at.isoformat() if s.updated_at else None, "item_count": len(s.items)}
+         "updated_at": s.updated_at.isoformat() if s.updated_at else None, "item_count": len(s.items),
+         "has_reading": bool(s.reading and s.reading.get("paragraphs"))}
     if full:
         d["items"] = [item_out(i) for i in s.items]
+        d["reading"] = s.reading or None
     else:
         d["chars"] = "".join(i.char for i in s.items)
     return d
@@ -70,8 +72,45 @@ def _clean_item(raw: dict) -> dict:
             "words": [{**_clean_word(w), "id": w.get("id")} for w in words if isinstance(w, dict)]}
 
 
+MAX_PARAGRAPHS = 40
+MAX_PARAGRAPH_CHARS = 600
+
+
+def clean_reading(raw) -> dict | None:
+    """{title, author, paragraphs: [{text, zhuyin: [...]}]} → cleaned, or None for no reading.
+
+    `zhuyin` holds one string per character of `text` ("" for punctuation). If it is missing or no
+    longer lines up with the text, it is re-suggested; the adult corrects it in the editor."""
+    if raw is None:
+        return None
+    if not isinstance(raw, dict):
+        abort(400, "Reading must be an object.")
+    paras = raw.get("paragraphs") or []
+    if not isinstance(paras, list) or len(paras) > MAX_PARAGRAPHS:
+        abort(400, f"Reading: up to {MAX_PARAGRAPHS} paragraphs.")
+    out = []
+    for p in paras:
+        if not isinstance(p, dict):
+            continue
+        t = "".join(_str(p.get("text"), MAX_PARAGRAPH_CHARS, "Paragraph").split())  # no spaces/newlines
+        if not t:
+            continue
+        chars = list(t)
+        zy = p.get("zhuyin")
+        if not (isinstance(zy, list) and len(zy) == len(chars) and all(isinstance(z, str) for z in zy)):
+            zy = [x["zhuyin"] for x in suggest(t)]
+        zy = [z.strip()[:16] if is_hanzi(c) else "" for c, z in zip(chars, zy)]
+        out.append({"text": t, "zhuyin": zy})
+    if not out:
+        return None
+    return {"title": _str(raw.get("title"), 60, "Reading title"),
+            "author": _str(raw.get("author"), 60, "Author"), "paragraphs": out}
+
+
 def apply_set(vs: VocabSet, data: dict) -> VocabSet:
-    """Apply {title, unit, shared, items:[{id?, char, zhuyin, meaning, words:[{id?, ...}]}]}."""
+    """Apply {title, unit, shared, reading?, items:[{id?, char, zhuyin, meaning, words:[{id?, ...}]}]}."""
+    if "reading" in data:
+        vs.reading = clean_reading(data.get("reading"))
     if "title" in data:
         vs.title = _str(data.get("title"), 200, "Title") or "未命名"
     if "unit" in data:

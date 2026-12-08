@@ -76,7 +76,7 @@ def test_full_flow(app, adult):
     b = kid.get("/api/bundle")
     assert b.status_code == 200
     bundle = b.json
-    assert len(bundle["sets"]) == 2 and bundle["decks"][0]["title"] == "月考"
+    assert len(bundle["sets"]) == 3 and bundle["decks"][0]["title"] == "月考"
     assert bundle["strokes"]["國"]["strokes"], "stroke data must be self-hosted from hanzi-writer-data"
     assert all(bundle["strokes"].values()), [c for c, v in bundle["strokes"].items() if not v]
     assert bundle["notices"]["隨"].startswith("阝")
@@ -121,6 +121,59 @@ def test_full_flow(app, adult):
     assert r.json["settings"]["colors"]["accent"] == "#1f6fb2"
     assert r.json["settings"]["colors"]["stroke"] == "#123456"  # other colours kept
     assert r.json["settings"]["colors"]["paper"] == "#fffdf6"
+
+
+def test_reading(app, adult):
+    """課文: saved with a set, zhuyin filled/realigned, in the bundle, scored per paragraph."""
+    items = [{"char": "熱", "zhuyin": "ㄖㄜˋ", "words": [{"word": "又熱又燙"}]}]
+    reading = {"title": "測試", "author": "某人", "paragraphs": [
+        {"text": "夏天，地面又熱又燙，\n大家只好不停的跳！"},  # whitespace/newlines dropped
+        {"text": "毯子", "zhuyin": ["ㄊㄢˇ", "x", "extra"]},  # misaligned → re-suggested
+        {"text": "  "},  # empty → dropped
+    ]}
+    vs = adult.post("/api/sets", json={"title": "課", "items": items, "reading": reading}).json["set"]
+    r = vs["reading"]
+    assert [p["text"] for p in r["paragraphs"]] == ["夏天，地面又熱又燙，大家只好不停的跳！", "毯子"]
+    p0 = r["paragraphs"][0]
+    assert len(p0["zhuyin"]) == len(p0["text"]) and p0["zhuyin"][2] == "" and p0["zhuyin"][6] == "ㄖㄜˋ"
+    assert r["paragraphs"][1]["zhuyin"] == ["ㄊㄢˇ", "˙ㄗ"]
+    # A hand correction survives saving.
+    p0["zhuyin"][0] = "ㄒㄧㄚˇ"
+    r = adult.put(f"/api/sets/{vs['id']}", json={"reading": r}).json["set"]["reading"]
+    assert r["paragraphs"][0]["zhuyin"][0] == "ㄒㄧㄚˇ"
+    assert adult.get("/api/sets").json["sets"][0]["has_reading"] is True
+    assert adult.post("/api/sets", json={"title": "x", "reading": {"paragraphs": [{"text": "長" * 601}]}}).status_code == 400
+
+    g = adult.post("/api/groups", json={"name": "家"}).json["group"]
+    st = adult.post(f"/api/groups/{g['id']}/students", json={"nickname": "小寶"}).json["student"]
+    deck = adult.post("/api/decks", json={"title": "d", "set_ids": [vs["id"]]}).json["deck"]
+    adult.post(f"/api/decks/{deck['id']}/assign", json={"group_id": g["id"]})
+    kid = app.test_client()
+    kid.get(st["login_path"])
+    assert kid.get("/api/bundle").json["sets"][0]["reading"]["title"] == "測試"
+
+    a = {"id": str(uuid.uuid4()), "target_type": "para", "target_id": vs["id"] * 100 + 0, "mode": "gap",
+         "mistakes": 0, "stars": 3, "duration_ms": 1000}
+    b = {**a, "id": str(uuid.uuid4()), "target_type": "story", "target_id": vs["id"], "mode": "order", "stars": 2}
+    assert len(kid.post("/api/attempts/batch", json={"attempts": [a, b]}).json["accepted"]) == 2
+    prog = adult.get(f"/api/progress?student_id={st['id']}").json
+    rd = prog["readings"][0]
+    assert rd["sections"] == 2 and rd["paragraphs"][0]["gap"] == 3 and rd["paragraphs"][1]["order"] is None
+    assert all(e["type"] in ("item", "word") for e in prog["entries"])
+
+    # Removing the reading.
+    assert adult.put(f"/api/sets/{vs['id']}", json={"reading": None}).json["set"]["reading"] is None
+
+
+def test_seed_set_l9():
+    """The 第九課 set: 18 生字, each with words that contain it."""
+    data = json.loads((ROOT / "seed" / "sets.json").read_text(encoding="utf-8"))
+    l9 = next(s for s in data["sets"] if s["title"] == "第九課 赤腳國王")
+    assert len(l9["items"]) == 18
+    for it in l9["items"]:
+        assert it["words"], it["char"]
+        for w in it["words"]:
+            assert it["char"] in w["word"] and len(w["zhuyin"]) == len(w["word"]), w
 
 
 def test_picture_pin_login(app, adult):

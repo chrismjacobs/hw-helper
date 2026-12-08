@@ -49,6 +49,11 @@ export function bestFor(key) {
   return Math.max(m.trace || 0, m.write || 0)
 }
 
+// Best stars for one mode, e.g. bestOf('para:1203', 'gap') for a 課文 exercise.
+export function bestOf(key, mode) {
+  return offline.best[key]?.[mode] || 0
+}
+
 function scheduleRetry() {
   clearTimeout(retryTimer)
   retryTimer = setTimeout(() => sync(), backoff)

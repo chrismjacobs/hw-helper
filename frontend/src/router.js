@@ -7,6 +7,7 @@ const routes = [
   { path: '/reading/:setId', name: 'reading', component: () => import('./views/student/Reading.vue'), meta: { student: true }, props: true },
   { path: '/parent', name: 'parent-gate', component: () => import('./views/student/ParentGate.vue'), meta: { student: true } },
   { path: '/join', name: 'join', component: () => import('./views/student/Join.vue') },
+  { path: '/spell-test', name: 'spell-test', component: () => import('./views/SpellTest.vue') }, // Scribble trial, no login
 
   { path: '/admin/login', name: 'login', component: () => import('./views/admin/Login.vue') },
   { path: '/admin', name: 'admin', component: () => import('./views/admin/Dashboard.vue'), meta: { adult: true } },

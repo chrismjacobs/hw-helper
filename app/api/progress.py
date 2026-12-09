@@ -69,7 +69,7 @@ def progress():
             if ds.set_id in seen:
                 continue
             seen.add(ds.set_id)
-            if ds.set.reading and ds.set.reading.get("paragraphs"):
+            if ds.set.lang != "ja" and ds.set.reading and ds.set.reading.get("paragraphs"):  # no ja story exercises yet
                 readings.append(reading_entry(ds.set))
             for item in ds.set.items:
                 if ds.set.lang == "en":  # English word: show its Chinese gloss where zhuyin would go

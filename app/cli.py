@@ -29,6 +29,13 @@ def english_set(raw: dict) -> dict:
             "items": [{"char": w["word"], "meaning": w.get("zh", "")} for w in raw.get("words", [])]}
 
 
+def japanese_set(raw: dict) -> dict:
+    """Japanese seed format → set payload: items [{char, reading, meaning}], story with 漢字{よみ}."""
+    return {"lang": "ja", "title": raw.get("title"), "unit": raw.get("unit"), "reading": raw.get("reading"),
+            "items": [{"char": i["char"], "zhuyin": i.get("reading", ""), "meaning": i.get("meaning", "")}
+                      for i in raw.get("items", [])]}
+
+
 def register_cli(app: Flask) -> None:
     @app.cli.command("create-adult")
     @click.argument("email")
@@ -66,10 +73,14 @@ def register_cli(app: Flask) -> None:
     @click.option("--english", "english_path", default=str(ROOT / "seed" / "private" / "english.json"),
                   show_default=True,
                   help="English spelling sets with their story (adapted from lesson texts, so git-ignored).")
-    def seed(email: str, path: str, nickname: str | None, readings_path: str, english_path: str):
+    @click.option("--japanese", "japanese_path", default=str(ROOT / "seed" / "private" / "japanese.json"),
+                  show_default=True, help="Japanese sets with their story (adapted, so git-ignored).")
+    def seed(email: str, path: str, nickname: str | None, readings_path: str, english_path: str,
+             japanese_path: str):
         """Load vocabulary sets from seed JSON for an existing adult (skips titles that already exist).
         Lesson texts from the private readings file are added to matching sets that have none yet.
-        English sets from the private English file go into their own deck, "English spelling"."""
+        English and Japanese sets from the private files go into their own decks
+        ("English spelling", "日本語")."""
         adult = Adult.query.filter_by(email=email.strip().lower()).first()
         if not adult:
             raise click.ClickException("Create the adult first: flask create-adult EMAIL")
@@ -91,18 +102,20 @@ def register_cli(app: Flask) -> None:
                 existing.reading = clean_reading(readings[existing.title])
                 click.echo(f"      + 課文 {existing.reading['title']}: {len(existing.reading['paragraphs'])} paragraphs")
 
-        en_sets = []
-        ep = Path(english_path)
-        for raw in json.loads(ep.read_text(encoding="utf-8-sig")).get("sets", []) if ep.exists() else []:
-            existing = VocabSet.query.filter_by(owner_id=adult.id, title=raw.get("title")).first()
-            if existing:
-                click.echo(f"skip  {raw.get('title')} (exists)")
-            else:
-                existing = create_set(adult.id, english_set(raw))
-                db.session.flush()
-                click.echo(f"added {existing.title}: {len(existing.items)} English words"
-                           + (f", story {len(existing.reading['paragraphs'])} paragraphs" if existing.reading else ""))
-            en_sets.append(existing)
+        extra = {}  # deck title -> sets
+        for deck_title, file_path, convert in (("English spelling", english_path, english_set),
+                                               ("日本語", japanese_path, japanese_set)):
+            fp = Path(file_path)
+            for raw in json.loads(fp.read_text(encoding="utf-8-sig")).get("sets", []) if fp.exists() else []:
+                existing = VocabSet.query.filter_by(owner_id=adult.id, title=raw.get("title")).first()
+                if existing:
+                    click.echo(f"skip  {raw.get('title')} (exists)")
+                else:
+                    existing = create_set(adult.id, convert(raw))
+                    db.session.flush()
+                    click.echo(f"added {existing.title}: {len(existing.items)} items"
+                               + (f", story {len(existing.reading['paragraphs'])} paragraphs" if existing.reading else ""))
+                extra.setdefault(deck_title, []).append(existing)
 
         for char, note in TAIWAN_NOTICES.items():
             if not db.session.get(CharOverride, char):
@@ -122,16 +135,16 @@ def register_cli(app: Flask) -> None:
                 deck.deck_sets = [DeckSet(set_id=s.id, sort=n) for n, s in enumerate(sets)]
                 deck.assignments = [DeckAssignment(group_id=group.id)]
                 db.session.add(deck)
-            if en_sets:
-                en_deck = Deck.query.filter_by(owner_id=adult.id, title="English spelling").first()
-                if not en_deck:
-                    en_deck = Deck(owner_id=adult.id, title="English spelling")
-                    en_deck.assignments = [DeckAssignment(group_id=group.id)]
-                    db.session.add(en_deck)
-                have = {ds.set_id for ds in en_deck.deck_sets}
-                for s in en_sets:
+            for deck_title, extra_sets in extra.items():
+                x_deck = Deck.query.filter_by(owner_id=adult.id, title=deck_title).first()
+                if not x_deck:
+                    x_deck = Deck(owner_id=adult.id, title=deck_title)
+                    x_deck.assignments = [DeckAssignment(group_id=group.id)]
+                    db.session.add(x_deck)
+                have = {ds.set_id for ds in x_deck.deck_sets}
+                for s in extra_sets:
                     if s.id not in have:
-                        en_deck.deck_sets.append(DeckSet(set_id=s.id, sort=len(en_deck.deck_sets)))
+                        x_deck.deck_sets.append(DeckSet(set_id=s.id, sort=len(x_deck.deck_sets)))
             db.session.commit()
             click.echo(f"group '{group.name}' join code {group.join_code}")
             click.echo(f"student login link: /api/auth/student/{student.login_token}")

@@ -13,7 +13,7 @@ const ROBOTIC = new Set(['Eddy', 'Flo', 'Reed', 'Rocko', 'Sandy', 'Shelley', 'Gr
 // Natural-sounding standard voices, used to break ties.
 const GOOD = ['Serena', 'Daniel', 'Kate', 'Arthur', 'Martha', 'Stephanie', 'Oliver', 'Jamie', 'Samantha',
   'Ava', 'Allison', 'Susan', 'Tom', 'Zoe', 'Evan', 'Nathan', 'Joelle', 'Noelle', 'Karen', 'Moira', 'Tessa',
-  'Meijia', 'Mei-Jia', 'Tingting']
+  'Meijia', 'Mei-Jia', 'Tingting', 'Kyoko', 'Otoya', 'Hattori', 'O-ren']
 
 let voices = []
 const listeners = new Set()
@@ -33,7 +33,7 @@ const quality = (v) => (/premium/i.test(v.voiceURI + v.name) ? 3 : /enhanced/i.t
 export const qualityLabel = (v) => ['', '', 'Enhanced', 'Premium'][quality(v)]
 const norm = (l) => (l || '').replace('_', '-').toLowerCase()
 
-// Voices for a language family ('en' or 'zh'), best first; `lang` (e.g. en-GB, zh-TW) ranks higher.
+// Voices for a language family ('en', 'zh' or 'ja'), best first; `lang` (e.g. en-GB, zh-TW) ranks higher.
 // Chinese: Cantonese (zh-HK) is left out, and a Taiwan voice beats a better-quality mainland one.
 export function voicesFor(family, lang) {
   return voices
@@ -41,7 +41,7 @@ export function voicesFor(family, lang) {
     .map((v) => {
       const g = GOOD.indexOf(baseName(v))
       // The accent the parent chose beats voice quality (an American voice when en-US is set).
-      const langBonus = norm(v.lang) === norm(lang) ? (family === 'zh' ? 500 : 250) : 0
+      const langBonus = norm(v.lang) === norm(lang) ? (family === 'en' ? 250 : 500) : 0
       return { v, score: quality(v) * 100 + langBonus + (g >= 0 ? 20 - g / 10 : 0) + (v.localService ? 1 : 0) }
     })
     .sort((a, b) => b.score - a.score)

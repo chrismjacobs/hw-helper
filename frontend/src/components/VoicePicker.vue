@@ -8,12 +8,13 @@ const props = defineProps({ enLang: { type: String, default: 'en-GB' } })
 const ROWS = [
   { family: 'en', label: 'English voice', lang: () => props.enLang, sample: 'The Barefoot King lives in a palace. barefoot, comfortable.' },
   { family: 'zh', label: '中文 voice 中文語音', lang: () => 'zh-TW', sample: '赤腳國王住在王宮裡。' },
+  { family: 'ja', label: '日本語 voice', lang: () => 'ja-JP', sample: 'むかし むかし、はだしの おうさまが いました。' },
 ]
-const lists = ref({ en: [], zh: [] })
-const choice = reactive({ en: { voice: '', rate: 'normal', ...deviceVoice('en') }, zh: { voice: '', rate: 'normal', ...deviceVoice('zh') } })
+const lists = ref({ en: [], zh: [], ja: [] })
+const choice = reactive(Object.fromEntries(ROWS.map((r) => [r.family, { voice: '', rate: 'normal', ...deviceVoice(r.family) }])))
 
 const off = onVoices(() => {
-  lists.value = { en: voicesFor('en', props.enLang), zh: voicesFor('zh', 'zh-TW') }
+  lists.value = Object.fromEntries(ROWS.map((r) => [r.family, voicesFor(r.family, r.lang())]))
 })
 onBeforeUnmount(off)
 
@@ -46,7 +47,7 @@ const label = (v) => `${v.name}${qualityLabel(v) && !/enhanced|premium/i.test(v.
         <button class="pill small" type="button" @click="test(row)">▶ Test</button>
       </div>
       <p class="muted note">Robotic voices are left out. For the most natural sound, download a better voice:
-        iPad <b>Settings → Accessibility → Spoken Content → Voices</b> → English (or Chinese, Taiwan) → pick one marked
+        iPad <b>Settings → Accessibility → Spoken Content → Voices</b> → English (or Chinese, Taiwan, or Japanese) → pick one marked
         <b>Enhanced</b> or <b>Premium</b> and tap download, then come back here and choose it. Saved on this iPad straight away.</p>
     </template>
   </fieldset>

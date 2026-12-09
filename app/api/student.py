@@ -13,7 +13,7 @@ from ..content_io import set_out
 from ..extensions import db
 from ..models import Attempt, CharOverride, Deck, DeckAssignment, Student
 from ..security import current_student, student_required
-from ..strokes import stroke_data_many
+from ..strokes import stroke_data_many, stroke_data_many_ja
 from .auth import student_json
 from .groups import settings_of
 from .util import body
@@ -54,6 +54,9 @@ def build_bundle(student: Student) -> dict:
         "sets": list(sets.values()),
         "notices": notices,
         "strokes": stroke_data_many(chars),
+        # Japanese sets use their own stroke data (same code point, different order: 王 田 馬).
+        "strokes_ja": stroke_data_many_ja({c for s in sets.values() if s["lang"] == "ja"
+                                           for i in s["items"] for c in i["char"]}),
     }
     version = hashlib.sha256(json.dumps(content, sort_keys=True, ensure_ascii=False, default=str)
                              .encode()).hexdigest()[:20]
@@ -82,7 +85,8 @@ def bundle():
 # lesson (target_id = set_id), mode 'order' (put the paragraphs in order).
 # English sets: 'item' with 'trace' (copy the word while seeing it) and 'spell' (from the spoken
 # word only); 'para'/'story' as above, where 'gap' means spelling the missing words.
-MODES = {"watch", "trace", "write", "order", "gap", "spell"}
+# Japanese sets: 'item' with 'watch'/'trace'/'write' as for 生字, plus 'read' (pick the kana reading).
+MODES = {"watch", "trace", "write", "order", "gap", "spell", "read"}
 TARGETS = {"item", "word", "para", "story"}
 
 

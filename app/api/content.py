@@ -127,8 +127,8 @@ def delete_item(iid):
 @adult_required
 def add_word(iid):
     item = own_item(iid)
-    if item.set.lang == "en":
-        abort(400, "English spelling words have no 詞語.")
+    if item.set.lang in ("en", "ja"):
+        abort(400, "Only 生字 sets have 詞語 under each character.")
     clean = _clean_word(body())
     w = ItemWord(word=clean["word"], zhuyin=clean["zhuyin"], meaning=clean["meaning"], sort=len(item.words))
     item.words.append(w)

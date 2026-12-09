@@ -15,7 +15,7 @@ const print = () => window.print()
 const slides = computed(() => {
   if (!deck.value) return []
   const out = [{ kind: 'title', title: deck.value.title, test_date: deck.value.test_date, sets: deck.value.sets }]
-  for (const s of deck.value.sets.filter((x) => x.lang !== 'en')) for (const item of s.items) out.push({ kind: 'char', set: s.title, item })
+  for (const s of deck.value.sets.filter((x) => (x.lang || 'zh') === 'zh')) for (const item of s.items) out.push({ kind: 'char', set: s.title, item })
   return out
 })
 

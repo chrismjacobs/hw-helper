@@ -7,6 +7,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { get, post, put } from '../../api.js'
 import { session } from '../../session.js'
 import AdminNav from '../../components/AdminNav.vue'
+import { hasKanji, plainText, rubySegments } from '../../lib/japanese.js'
 
 const props = defineProps({ id: { type: String, default: null } })
 const route = useRoute()
@@ -149,6 +150,24 @@ function fromScan(ex) {
 
 // --- English sets: spelling words (with a Chinese meaning) and a story without zhuyin ---------------
 const isEn = computed(() => s.value?.lang === 'en')
+const isJa = computed(() => s.value?.lang === 'ja')
+const isZh = computed(() => !isEn.value && !isJa.value)
+const LANG_NAME = { en: 'English set', ja: '日本語 set' }
+
+// --- Japanese sets: kanji / kana words with a kana reading, story with 漢字{よみ} furigana ----------
+// Same rules as the server: every {reading} straight after kanji, and in kana.
+function rubyProblem(t) {
+  if (!t) return ''
+  if (/[{}]/.test(plainText(t))) return 'Write furigana in braces straight after the kanji, like 王{おう}さま.'
+  const bad = rubySegments(t).find((g) => g.rt !== undefined && !/^[ぁ-ゖゝゞァ-ヺー-ヿ]+$/.test(g.rt))
+  return bad ? `The reading of ${bad.t} must be kana.` : ''
+}
+function inJaStory(w) { return (s.value?.reading?.paragraphs || []).some((p) => plainText(p.text).includes(w)) }
+function onJaPara(n) {
+  const list = s.value.reading.paragraphs
+  const parts = list[n].text.split(/\n+/).map((t) => t.trim()).filter(Boolean)
+  if (parts.length > 1) list.splice(n, 1, ...parts.map((t) => ({ text: t })))
+}
 const bulk = ref('')
 function addBulk() {
   const words = bulk.value.split(/[\s,;、，]+/).map((w) => w.trim()).filter(Boolean)
@@ -174,7 +193,7 @@ async function save() {
   error.value = ''
   saving.value = true
   const rd = s.value.reading
-  const paras = rd.paragraphs.filter((p) => p.text).map((p) => (isEn.value ? { text: p.text } : { text: p.text, zhuyin: [...p.zhuyin] }))
+  const paras = rd.paragraphs.filter((p) => p.text).map((p) => (isZh.value ? { text: p.text, zhuyin: [...p.zhuyin] } : { text: p.text }))
   const payload = {
     title: s.value.title, unit: s.value.unit === '' || s.value.unit == null ? null : +s.value.unit, shared: !!s.value.shared,
     reading: paras.length ? { title: rd.title, author: rd.author, paragraphs: paras } : null,
@@ -202,8 +221,8 @@ onMounted(async () => {
   } else if (route.query.fromScan) {
     const scan = (await get(`/scans/${route.query.fromScan}`)).scan
     s.value = markLoaded(fromScan(scan.extracted || {}))
-  } else if (route.query.lang === 'en') {
-    s.value = { lang: 'en', title: '', unit: null, shared: false, items: [], reading: { title: '', author: '', paragraphs: [{ text: '' }] } }
+  } else if (route.query.lang === 'en' || route.query.lang === 'ja') {
+    s.value = { lang: route.query.lang, title: '', unit: null, shared: false, items: [], reading: { title: '', author: '', paragraphs: [{ text: '' }] } }
   } else {
     s.value = { lang: 'zh', title: '', unit: null, shared: false, items: [blankItem()], reading: { title: '', author: '', paragraphs: [] } }
   }
@@ -213,7 +232,7 @@ onMounted(async () => {
 <template>
   <div class="admin">
     <AdminNav />
-    <h1>{{ props.id ? (isEn ? 'Edit English set' : 'Edit set') : route.query.fromScan ? 'Review scanned worksheet' : isEn ? 'New English set' : 'New set' }}</h1>
+    <h1>{{ props.id ? `Edit ${LANG_NAME[s?.lang] || 'set'}` : route.query.fromScan ? 'Review scanned worksheet' : `New ${LANG_NAME[s?.lang] || 'set'}` }}</h1>
     <div v-if="route.query.fromScan" class="card warn">
       <p><b>Check everything before saving.</b> Children's handwriting is often ambiguous and some words may have been written in zhuyin. Items marked ⚠ were uncertain.</p>
       <p v-if="scanNotes" class="zh">{{ scanNotes }}</p>
@@ -226,7 +245,7 @@ onMounted(async () => {
         <label class="check"><input v-model="s.shared" type="checkbox" :disabled="readOnly"> Share with other adults</label>
       </div>
 
-      <template v-if="!isEn">
+      <template v-if="isZh">
       <div v-for="(item, i) in s.items" :key="item.id || 'n' + i" class="card item" :class="{ uncertain: item.uncertain }">
         <div class="row">
           <label>生字 <input v-model="item.char" class="char zh" maxlength="2" :disabled="readOnly" @change="onChar(item)"></label>
@@ -299,7 +318,7 @@ onMounted(async () => {
 
       </template>
 
-      <template v-else>
+      <template v-else-if="isEn">
         <div class="card en">
           <h2>Spelling words <span class="muted small">(English set)</span></h2>
           <p class="muted">One English word each. The meaning is shown in Chinese while spelling (optional).
@@ -346,14 +365,63 @@ onMounted(async () => {
         </div>
       </template>
 
+      <template v-else>
+        <div class="card en" lang="ja">
+          <h2>Words to write <span class="muted small">(日本語 set)</span></h2>
+          <p class="muted">One kanji (王), kanji word (馬車) or kana word (はだし) each. Kanji need their reading in kana;
+            kana words need none. The meaning (Chinese or English) is shown while writing. Kanji the child already
+            writes in Chinese are marked 你會寫 automatically; ones Japan writes in a different stroke order get a notice.</p>
+          <div v-for="(item, i) in s.items" :key="item.id || 'n' + i" class="row enword">
+            <span class="muted">{{ i + 1 }}</span>
+            <label>Word 字 <input v-model="item.char" class="wordin jp" maxlength="12" autocapitalize="off" autocorrect="off" spellcheck="false" :disabled="readOnly"></label>
+            <label>Reading よみ <input v-model="item.zhuyin" class="jp" style="width:140px" maxlength="32" :placeholder="hasKanji(item.char) ? 'おう' : '—'" :disabled="readOnly || !hasKanji(item.char)"></label>
+            <label class="grow">Meaning 意思 <input v-model="item.meaning" class="zh" maxlength="200" :disabled="readOnly"></label>
+            <span v-if="item.char && s.reading.paragraphs.some((p) => p.text) && !inJaStory(item.char)" class="badge">not in story</span>
+            <div v-if="!readOnly" class="row tools">
+              <button class="pill small" title="Move up" @click="move(s.items, i, -1)">↑</button>
+              <button class="pill small" title="Move down" @click="move(s.items, i, 1)">↓</button>
+              <button class="pill small danger" @click="s.items.splice(i, 1)">✕</button>
+            </div>
+          </div>
+          <div v-if="!readOnly" class="row">
+            <button class="pill small" @click="s.items.push({ char: '', zhuyin: '', meaning: '', words: [] })">+ Word</button>
+          </div>
+        </div>
+
+        <div class="card reading" lang="ja">
+          <h2>おはなし Story <span class="muted small">(optional)</span></h2>
+          <p class="muted">One paragraph per box (pasting text with line breaks splits it). Add furigana in braces straight after
+            the kanji: <b class="jp">王{おう}さま</b>, <b class="jp">馬車{ばしゃ}</b>. Spaces between phrases are kept, as in
+            books for young readers. Read-aloud uses the furigana, so the iPad voice doesn't misread kanji.</p>
+          <div class="row">
+            <label class="grow">Title 題名 <input v-model="s.reading.title" class="jp" maxlength="120" :disabled="readOnly"></label>
+            <label class="grow">Author / source <input v-model="s.reading.author" maxlength="60" :disabled="readOnly"></label>
+          </div>
+          <div v-for="(p, n) in s.reading.paragraphs" :key="n" class="para">
+            <div class="row top">
+              <b>{{ n + 1 }}</b>
+              <textarea v-model="p.text" class="jp" rows="3" maxlength="600" :disabled="readOnly" @change="onJaPara(n)"></textarea>
+              <div v-if="!readOnly" class="row tools">
+                <button class="pill small" title="Move up" @click="move(s.reading.paragraphs, n, -1)">↑</button>
+                <button class="pill small" title="Move down" @click="move(s.reading.paragraphs, n, 1)">↓</button>
+                <button class="pill small danger" @click="s.reading.paragraphs.splice(n, 1)">✕</button>
+              </div>
+            </div>
+            <p v-if="rubyProblem(p.text)" class="error">{{ rubyProblem(p.text) }}</p>
+            <p v-else-if="p.text" class="preview jp"><span v-for="(g, k) in rubySegments(p.text)" :key="k"><ruby v-if="g.rt !== undefined">{{ g.t }}<rt>{{ g.rt }}</rt></ruby><template v-else>{{ g.t }}</template></span></p>
+          </div>
+          <button v-if="!readOnly" class="pill small" @click="s.reading.paragraphs.push({ text: '' })">+ Paragraph</button>
+        </div>
+      </template>
+
       <div v-if="!readOnly" class="row">
         <button class="pill primary" :disabled="saving" @click="save">{{ saving ? 'Saving…' : 'Save set' }}</button>
         <span v-if="msg" class="badge ok">{{ msg }}</span>
         <span v-if="error" class="error">{{ error }}</span>
       </div>
-      <p v-if="!isEn" class="muted">Tip: on iPad, write straight into any box with the Apple Pencil (Scribble). Zhuyin and meanings are suggested automatically. Check polyphonic characters such as 著, 更, 子.</p>
-      <p v-if="meaningOff && !isEn" class="muted">Meaning suggestions paused: {{ meaningOff }}</p>
-      <p v-if="!isEn" class="muted small">Meanings from <a href="https://cc-cedict.org/" target="_blank" rel="noopener">CC-CEDICT</a>
+      <p v-if="isZh" class="muted">Tip: on iPad, write straight into any box with the Apple Pencil (Scribble). Zhuyin and meanings are suggested automatically. Check polyphonic characters such as 著, 更, 子.</p>
+      <p v-if="meaningOff && isZh" class="muted">Meaning suggestions paused: {{ meaningOff }}</p>
+      <p v-if="isZh" class="muted small">Meanings from <a href="https://cc-cedict.org/" target="_blank" rel="noopener">CC-CEDICT</a>
         (<a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a>).</p>
     </template>
   </div>
@@ -386,4 +454,7 @@ onMounted(async () => {
 .zygrid label span { font-size: 22px; color: var(--ink) }
 .zygrid label.poly { background: rgba(255, 154, 31, .25) }
 .zygrid input { width: 72px; text-align: center; padding: 4px }
+.jp { font-family: "Klee One", "Hiragino Mincho ProN", "Hiragino Sans", serif }
+.preview { margin: 0; font-size: 22px; line-height: 2.1; background: var(--paper); border-radius: 10px; padding: 4px 10px }
+.preview rt { font-size: 11px; color: var(--soft) }
 </style>

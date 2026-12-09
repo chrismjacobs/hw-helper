@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router'
 import { offline, sync, bestFor, bestOf, readyOffline } from '../../lib/offline.js'
 import { clauses, keyOf, paraTarget, storyTarget } from '../../lib/reading.js'
 import { markTokens, sentences, tokens } from '../../lib/english.js'
+import { hasKanji, plainText } from '../../lib/japanese.js'
 import { session } from '../../session.js'
 import Zhuyin from '../../components/Zhuyin.vue'
 
@@ -19,6 +20,7 @@ function setStars(s) {
   let max = 0
   for (const it of s.items) {
     got += bestFor(`item:${it.id}`); max += 3
+    if (s.lang === 'ja' && hasKanji(it.char) && it.zhuyin) { got += bestOf(`item:${it.id}`, 'read'); max += 3 }
     for (const w of it.words) { got += bestFor(`word:${w.id}`); max += 3 }
   }
   return { got, max }
@@ -55,8 +57,9 @@ function storyStars(s) {
   return { got, max }
 }
 
-const practicePath = (s) => (s.lang === 'en' ? `/spell/${s.id}` : `/practice/${s.id}`)
-const storyPath = (s) => (s.lang === 'en' ? `/story/${s.id}` : `/reading/${s.id}`)
+const practicePath = (s) => ({ en: `/spell/${s.id}`, ja: `/japanese/${s.id}?tab=write` }[s.lang] || `/practice/${s.id}`)
+const storyPath = (s) => ({ en: `/story/${s.id}`, ja: `/japanese/${s.id}?tab=story` }[s.lang] || `/reading/${s.id}`)
+const LANG_BADGE = { en: 'EN', ja: '日本語' }
 
 function daysUntil(d) {
   if (!d) return null
@@ -125,17 +128,21 @@ onMounted(async () => {
         <div v-for="sid in d.set_ids.filter((id) => setsById[id])" :key="sid" class="setwrap">
           <router-link :to="practicePath(setsById[sid])" class="set" :class="{ en: setsById[sid].lang === 'en' }">
             <div class="title" :class="{ zh: setsById[sid].lang !== 'en' }">
-              <span v-if="setsById[sid].lang === 'en'" class="badge lang">EN</span>{{ setsById[sid].title }}
+              <span v-if="LANG_BADGE[setsById[sid].lang]" class="badge lang">{{ LANG_BADGE[setsById[sid].lang] }}</span>{{ setsById[sid].title }}
             </div>
             <div v-if="setsById[sid].lang === 'en'" class="chars">{{ setsById[sid].items.length }} spelling words · 拼字</div>
+            <div v-else-if="setsById[sid].lang === 'ja'" class="chars ja" lang="ja">{{ setsById[sid].items.map((it) => it.zhuyin || it.char).slice(0, 8).join('・') }}</div>
             <div v-else class="chars zh">
               <Zhuyin v-for="it in setsById[sid].items.slice(0, 8)" :key="it.id" :syl="it.zhuyin" :size="14" />
             </div>
             <div class="score">⭐ {{ setStars(setsById[sid]).got }} / {{ setStars(setsById[sid]).max }}</div>
           </router-link>
           <router-link v-if="setsById[sid].reading" :to="storyPath(setsById[sid])" class="story-link" :class="{ zh: setsById[sid].lang !== 'en' }">
-            📖 {{ setsById[sid].lang === 'en' ? 'Story' : '課文' }} {{ setsById[sid].reading.title }}
-            <span class="score">⭐ {{ readingStars(setsById[sid]).got }} / {{ readingStars(setsById[sid]).max }}</span>
+            <template v-if="setsById[sid].lang === 'ja'">📖 おはなし {{ plainText(setsById[sid].reading.title) }}</template>
+            <template v-else>
+              📖 {{ setsById[sid].lang === 'en' ? 'Story' : '課文' }} {{ setsById[sid].reading.title }}
+              <span class="score">⭐ {{ readingStars(setsById[sid]).got }} / {{ readingStars(setsById[sid]).max }}</span>
+            </template>
           </router-link>
         </div>
       </div>

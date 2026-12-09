@@ -168,3 +168,22 @@ Newest last. See CLAUDE.md for the original brief.
   分かち書き spaces, furigana written as 漢字{よみ}. Kanji to write: 日 石 足 大 人 小 下 (same as
   Chinese), 王 馬 (order differs); 国 is read only; kana words はだし じゅうたん みち あつい くつ.
 - AnimCJK's Taiwan data could later replace the hand notes for 隨 and 著 in Chinese practice.
+
+## 2026-12-09 — Japanese sets
+
+- **`lang='ja'` sets** (no migration: `sets.lang` and the wider `set_items.char` already allow it).
+  An item is one kanji (王), kanji word (馬車) or kana word (はだし) in `char`, its kana reading in
+  `zhuyin` (required when there is a kanji, kana only), a Chinese/English gloss in `meaning`, no 詞語.
+- **Story:** `{title, author, paragraphs: [{text}]}` with furigana written into the text as
+  `漢字{よみ}` (adult-friendly to type; the server rejects stray braces and non-kana readings).
+  Shown vertically with HTML `<ruby>` (furigana to the right in vertical-rl), as text nodes only.
+  Read-aloud speaks the kana version, since the iPad voice misreads kanji. 分かち書き spaces are kept.
+- **Bundle:** Japanese sets' characters get `strokes_ja` (AnimCJK), separate from `strokes`, so the
+  same code point can't pick up the Chinese stroke order.
+- **Student screen `/japanese/<set>`:** おはなし Story (tap a word or a paragraph number to hear it,
+  ふりがな on/off), かく Write (看/描/寫 per item as for 生字; the 寫 cue is the kana reading for kanji,
+  or 🔊 + meaning for kana words; badges per kanji: 你會寫 / 筆順不同 / …; the opening tip says to go
+  straight to 寫 when every kanji is already known, or to watch first when Japan's order differs), and
+  よむ Read (pick the reading of each kanji from 3; 3 stars first try, 2 after one miss, else 1;
+  attempt mode `read`). Home counts write + read stars. No story exercises (order/fill) yet.
+- Voice picker has a 日本語 row (Kyoko / Otoya ranked first). Slides stay 生字-only.

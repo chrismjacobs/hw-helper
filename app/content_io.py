@@ -34,7 +34,7 @@ def set_out(s: VocabSet, full: bool = True) -> dict:
         d["items"] = [item_out(i) for i in s.items]
         d["reading"] = s.reading or None
     else:
-        d["chars"] = (", " if s.lang == "en" else "").join(i.char for i in s.items)
+        d["chars"] = {"en": ", ", "ja": "、"}.get(s.lang, "").join(i.char for i in s.items)
     return d
 
 
@@ -63,7 +63,7 @@ def _clean_word(raw: dict) -> dict:
             "meaning": _str(raw.get("meaning"), 200, "Meaning")}
 
 
-LANGS = ("zh", "en")
+LANGS = ("zh", "en", "ja")
 # An English spelling word: letters, optionally joined by an apostrophe or hyphen (don't, follow-me).
 EN_WORD = re.compile(r"^[A-Za-z]+(?:['’-][A-Za-z]+)*$")
 
@@ -75,9 +75,65 @@ def _clean_en_item(raw: dict) -> dict:
     return {"char": word, "zhuyin": "", "meaning": _str(raw.get("meaning"), 200, "Meaning"), "words": []}
 
 
+# Japanese: kanji (incl. 々) and kana. Readings (furigana) are kana only.
+KANA = r"ぁ-ゖゝゞァ-ヺー-ヿ"
+KANJI = r"一-鿿㐀-䶿豈-﫿々〆ヶ"
+JA_WORD = re.compile(f"^[{KANJI}{KANA}]{{1,12}}$")
+KANA_ONLY = re.compile(f"^[{KANA}]+$")
+HAS_KANJI = re.compile(f"[{KANJI}]")
+# Furigana in a Japanese story: 漢字{よみ} applies to the run of kanji just before the braces.
+RUBY = re.compile(f"([{KANJI}]+)\\{{([^{{}}]*)\\}}")
+
+
+def _clean_ja_item(raw: dict) -> dict:
+    """One thing to write: a kanji (王), a kanji word (馬車) or a kana word (はだし).
+    `zhuyin` holds the kana reading (needed when there is a kanji); `meaning` a Chinese/English gloss."""
+    word = _str(raw.get("char"), 12, "Word")
+    if not JA_WORD.match(word):
+        abort(400, f"'{word}' must be 1–12 Japanese characters (kanji or kana).")
+    reading = _str(raw.get("zhuyin"), 32, "Reading").replace(" ", "")
+    if reading and not KANA_ONLY.match(reading):
+        abort(400, f"The reading of '{word}' must be kana (e.g. おう).")
+    if HAS_KANJI.search(word) and not reading:
+        abort(400, f"'{word}' has kanji: add its reading in kana.")
+    return {"char": word, "zhuyin": reading, "meaning": _str(raw.get("meaning"), 200, "Meaning"), "words": []}
+
+
+def ja_plain(text: str, kana: bool = False) -> str:
+    """Story text without furigana markup: the kanji (default) or the readings (for read-aloud)."""
+    return RUBY.sub(lambda m: m.group(2) if kana else m.group(1), text)
+
+
+def _clean_ja_text(v, what: str) -> str:
+    t = " ".join(_str(v, MAX_PARAGRAPH_CHARS, what).replace("　", " ").split())
+    for m in RUBY.finditer(t):
+        if not KANA_ONLY.match(m.group(2)):
+            abort(400, f"{what}: the reading in {m.group(0)} must be kana.")
+    if "{" in RUBY.sub("", t) or "}" in RUBY.sub("", t):
+        abort(400, f"{what}: write furigana straight after the kanji, like 王{{おう}}さま.")
+    return t
+
+
+def _clean_ja_reading(raw) -> dict | None:
+    if raw is None:
+        return None
+    if not isinstance(raw, dict):
+        abort(400, "Reading must be an object.")
+    paras = raw.get("paragraphs") or []
+    if not isinstance(paras, list) or len(paras) > MAX_PARAGRAPHS:
+        abort(400, f"Reading: up to {MAX_PARAGRAPHS} paragraphs.")
+    out = [{"text": t} for p in paras if isinstance(p, dict) and (t := _clean_ja_text(p.get("text"), "Paragraph"))]
+    if not out:
+        return None
+    return {"title": _clean_ja_text(raw.get("title"), "Reading title"),
+            "author": _str(raw.get("author"), 60, "Author"), "paragraphs": out}
+
+
 def _clean_item(raw: dict, lang: str = "zh") -> dict:
     if lang == "en":
         return _clean_en_item(raw)
+    if lang == "ja":
+        return _clean_ja_item(raw)
     char = _str(raw.get("char"), 1, "Character")
     if not is_hanzi(char):
         abort(400, "Each main character must be one Chinese character.")
@@ -101,6 +157,8 @@ def clean_reading(raw, lang: str = "zh") -> dict | None:
     English readings keep single spaces between words and have no zhuyin."""
     if lang == "en":
         return _clean_en_reading(raw)
+    if lang == "ja":
+        return _clean_ja_reading(raw)
     if raw is None:
         return None
     if not isinstance(raw, dict):
@@ -195,7 +253,7 @@ def apply_set(vs: VocabSet, data: dict) -> VocabSet:
 def create_set(owner_id: int, data: dict) -> VocabSet:
     lang = data.get("lang", "zh")
     if lang not in LANGS:
-        abort(400, "lang must be 'zh' or 'en'.")
+        abort(400, "lang must be 'zh', 'en' or 'ja'.")
     vs = VocabSet(owner_id=owner_id, title="未命名", lang=lang)
     db.session.add(vs)
     apply_set(vs, data)

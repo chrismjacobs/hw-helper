@@ -2,8 +2,9 @@ import { createRouter, createWebHistory } from 'vue-router'
 import { session, refreshMe } from './session.js'
 import { offline } from './lib/offline.js'
 
-const SCREEN_FOR_LANG = { practice: 'spell', spell: 'practice', reading: 'story', story: 'reading' }
-const EN_SCREENS = new Set(['spell', 'story'])
+// Each set language has its own screens: [practice screen, story screen].
+const SCREENS = { zh: ['practice', 'reading'], en: ['spell', 'story'], ja: ['japanese', 'japanese'] }
+const IS_STORY = new Set(['reading', 'story'])
 
 const routes = [
   { path: '/', name: 'home', component: () => import('./views/student/Home.vue'), meta: { student: true } },
@@ -11,6 +12,7 @@ const routes = [
   { path: '/reading/:setId', name: 'reading', component: () => import('./views/student/Reading.vue'), meta: { student: true }, props: true },
   { path: '/spell/:setId', name: 'spell', component: () => import('./views/student/Spell.vue'), meta: { student: true }, props: true },
   { path: '/story/:setId', name: 'story', component: () => import('./views/student/Story.vue'), meta: { student: true }, props: true },
+  { path: '/japanese/:setId', name: 'japanese', component: () => import('./views/student/Japanese.vue'), meta: { student: true }, props: true },
   { path: '/parent', name: 'parent-gate', component: () => import('./views/student/ParentGate.vue'), meta: { student: true } },
   { path: '/join', name: 'join', component: () => import('./views/student/Join.vue') },
   { path: '/ja-test', name: 'ja-test', component: () => import('./views/JaTest.vue') },
@@ -34,10 +36,13 @@ router.beforeEach(async (to) => {
   if (!session.checked) await refreshMe()
   if (to.meta.adult && !session.adult) return { name: 'login', query: { next: to.fullPath } }
   if (to.meta.student && !session.student) return session.adult ? { name: 'admin' } : { name: 'join' }
-  // English sets have their own screens (spelling, story); send old or mistyped links to the right one.
-  const other = SCREEN_FOR_LANG[to.name]
-  if (other) {
+  // English and Japanese sets have their own screens; send old or mistyped links to the right one.
+  if (['practice', 'reading', 'spell', 'story', 'japanese'].includes(to.name)) {
     const s = offline.bundle?.sets.find((x) => String(x.id) === to.params.setId)
-    if (s && (s.lang === 'en') !== EN_SCREENS.has(to.name)) return { name: other, params: to.params, query: to.query }
+    const want = s && (SCREENS[s.lang] || SCREENS.zh)[IS_STORY.has(to.name) ? 1 : 0]
+    if (want && want !== to.name) {
+      const query = want === 'japanese' && IS_STORY.has(to.name) ? { ...to.query, tab: 'story' } : to.query
+      return { name: want, params: to.params, query }
+    }
   }
 })

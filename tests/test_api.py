@@ -208,6 +208,53 @@ def test_english_set(app, adult):
     assert e["best_write"] == 2 and e["zhuyin"] == "赤腳" and e["avg_write_mistakes"] == 1
 
 
+def test_japanese_set(app, adult, tmp_path):
+    """Japanese sets: kanji / kana words with a kana reading, a story with 漢字{よみ}, own stroke data."""
+    payload = {"lang": "ja", "title": "はだしの王さま",
+               "items": [{"char": "王", "zhuyin": "おう", "meaning": "king"}, {"char": "馬車", "zhuyin": "ば しゃ"},
+                         {"char": "はだし", "meaning": "赤腳"}],
+               "reading": {"title": "はだしの 王{おう}さま", "paragraphs": [
+                   {"text": "むかし、　ある 国{くに}に\nはだしの 王{おう}さまが いました。"}, {"text": " "}]}}
+    vs = adult.post("/api/sets", json=payload).json["set"]
+    assert vs["lang"] == "ja"
+    assert [(i["char"], i["zhuyin"]) for i in vs["items"]] == [("王", "おう"), ("馬車", "ばしゃ"), ("はだし", "")]
+    assert vs["reading"]["paragraphs"] == [{"text": "むかし、 ある 国{くに}に はだしの 王{おう}さまが いました。"}]
+    assert adult.get("/api/sets").json["sets"][0]["chars"] == "王、馬車、はだし"
+    bad = [
+        {"items": [{"char": "王"}]},                        # kanji without a reading
+        {"items": [{"char": "王", "zhuyin": "ㄨㄤˊ"}]},      # reading not kana
+        {"items": [{"char": "cat"}]},                       # not Japanese
+        {"reading": {"paragraphs": [{"text": "王{おう さま"}]}},     # unclosed brace
+        {"reading": {"paragraphs": [{"text": "さま{おう}"}]}},      # reading not after kanji
+        {"reading": {"paragraphs": [{"text": "王{king}さま"}]}},    # reading not kana
+    ]
+    for b in bad:
+        assert adult.post("/api/sets", json={"lang": "ja", **b}).status_code == 400, b
+    assert adult.post(f"/api/items/{vs['items'][0]['id']}/words", json={"word": "國王"}).status_code == 400
+
+    (tmp_path / "王.json").write_text(json.dumps({"strokes": ["M1Z"] * 4, "medians": [[[0, 0], [1, 1]]] * 4, "tw": "order"}),
+                                     encoding="utf-8")
+    app.config["STROKE_DATA_DIR_JA"] = tmp_path
+    g = adult.post("/api/groups", json={"name": "家"}).json["group"]
+    st = adult.post(f"/api/groups/{g['id']}/students", json={"nickname": "小寶"}).json["student"]
+    deck = adult.post("/api/decks", json={"title": "日本語", "set_ids": [vs["id"]]}).json["deck"]
+    adult.post(f"/api/decks/{deck['id']}/assign", json={"group_id": g["id"]})
+    kid = app.test_client()
+    kid.get(st["login_path"])
+    b = kid.get("/api/bundle").json
+    assert b["strokes"] == {}  # never the Chinese data for Japanese sets
+    assert b["strokes_ja"]["王"]["tw"] == "order"
+    assert set(b["strokes_ja"]) == set("王馬車はだし") and b["strokes_ja"]["は"] is None
+
+    a = {"id": str(uuid.uuid4()), "target_type": "item", "target_id": vs["items"][0]["id"], "mode": "read",
+         "mistakes": 0, "stars": 3, "duration_ms": 0}
+    assert len(kid.post("/api/attempts/batch", json={"attempts": [a]}).json["accepted"]) == 1
+    assert kid.get("/api/bundle").json["best"][f"item:{vs['items'][0]['id']}"] == {"read": 3}
+    prog = adult.get(f"/api/progress?student_id={st['id']}").json
+    assert next(x for x in prog["entries"] if x["label"] == "王")["zhuyin"] == "おう"
+    assert prog["readings"] == []
+
+
 def test_seed_set_l9():
     """The 第九課 set: 18 生字, each with words that contain it."""
     data = json.loads((ROOT / "seed" / "sets.json").read_text(encoding="utf-8"))

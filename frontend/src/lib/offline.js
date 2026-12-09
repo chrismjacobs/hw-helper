@@ -162,7 +162,7 @@ export async function signOutDevice() {
 export function readyOffline() {
   const b = offline.bundle
   if (!b || !offline.swReady) return false
-  return Object.values(b.strokes || {}).every(Boolean)
+  return [...Object.values(b.strokes || {}), ...Object.values(b.strokes_ja || {})].every(Boolean)
 }
 
 export function startAutoSync() {

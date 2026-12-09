@@ -85,10 +85,12 @@ class VocabSet(db.Model):
     shared: Mapped[bool] = mapped_column(Boolean, default=False)
     # 'zh': 生字 set (items are single characters, each with words).
     # 'en': English spelling set (items are English words in `char`, `meaning` holds a Chinese gloss,
-    # no words, no zhuyin). Fixed when the set is created.
+    # no words, no zhuyin). 'ja': Japanese (items are a kanji, kanji word or kana word in `char`, its
+    # kana reading in `zhuyin`, a gloss in `meaning`, no words). Fixed when the set is created.
     lang: Mapped[str] = mapped_column(String(2), default="zh", server_default="zh")
     # The lesson's text (課文), optional: {title, author, paragraphs: [{text, zhuyin: [one per char]}]}.
-    # English sets: {title, author, paragraphs: [{text}]}.
+    # English sets: {title, author, paragraphs: [{text}]}. Japanese: the same, with furigana written
+    # into the text as 漢字{よみ}.
     # Kept in the database only, never in the repo: textbook stories are the publisher's copyright.
     reading: Mapped[Optional[dict[str, Any]]] = mapped_column(JSONType)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

@@ -280,3 +280,34 @@ def test_frontend_served(app):
     r = c.get("/practice/1")
     assert r.status_code in (200, 503)
     assert c.get("/api/nope").status_code == 404
+
+
+def test_japanese_strokes(app, tmp_path):
+    """?lang=ja serves AnimCJK data from STROKE_DATA_DIR_JA and never falls back to the Chinese data."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("build_strokes_ja", ROOT / "scripts" / "build_strokes_ja.py")
+    b = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(b)
+
+    # A self-crossing stroke split into two outline pieces (same median tail) is joined back.
+    raw = {"strokes": ["M1Z", "M2Z", "M3Z"],
+           "medians": [[[0, 0], [9, 9]], [[5, 5], [1, 1], [2, 2]], [[-50, 5], [1, 1], [2, 2]]]}
+    m = b.merge_pieces(raw)
+    assert m["strokes"] == ["M1Z", "M2Z M3Z"] and len(m["medians"]) == 2
+    # Stroke order: 王 in Japan has the vertical second.
+    h1, h2, v, h3 = [[288, 662], [751, 707]], [[319, 395], [715, 429]], [[477, 647], [509, 147]], [[117, 118], [940, 127]]
+    tw = {"medians": [h1, h2, v, h3]}
+    assert b.compare_tw({"medians": [h1, v, h2, h3]}, tw) == "order"
+    assert b.compare_tw({"medians": [h1, h2, v, h3]}, tw) == "same"
+    assert b.compare_tw({"medians": [h1, h2, v]}, tw) == "count"
+    assert b.compare_tw({"medians": [h1]}, None) == "new"
+
+    (tmp_path / "王.json").write_text(json.dumps({"strokes": ["M1Z"], "medians": [[[0, 0], [1, 1]]], "tw": "order"}),
+                                     encoding="utf-8")
+    (tmp_path / "あ.json").write_text(json.dumps({"strokes": ["M1Z"], "medians": [[[0, 0], [1, 1]]]}), encoding="utf-8")
+    app.config["STROKE_DATA_DIR_JA"] = tmp_path
+    c = app.test_client()
+    assert c.get("/api/strokes/王?lang=ja").get_json()["tw"] == "order"
+    assert c.get("/api/strokes/あ?lang=ja").status_code == 200
+    assert c.get("/api/strokes/石?lang=ja").status_code == 404  # no fallback to Chinese data
+    assert c.get("/api/strokes/a?lang=ja").status_code == 404

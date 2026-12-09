@@ -13,6 +13,7 @@ const routes = [
   { path: '/story/:setId', name: 'story', component: () => import('./views/student/Story.vue'), meta: { student: true }, props: true },
   { path: '/parent', name: 'parent-gate', component: () => import('./views/student/ParentGate.vue'), meta: { student: true } },
   { path: '/join', name: 'join', component: () => import('./views/student/Join.vue') },
+  { path: '/ja-test', name: 'ja-test', component: () => import('./views/JaTest.vue') },
   { path: '/admin/login', name: 'login', component: () => import('./views/admin/Login.vue') },
   { path: '/admin', name: 'admin', component: () => import('./views/admin/Dashboard.vue'), meta: { adult: true } },
   { path: '/admin/students/:id/settings', name: 'student-settings', component: () => import('./views/admin/StudentSettings.vue'), meta: { adult: true }, props: true },

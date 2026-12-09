@@ -146,3 +146,25 @@ Newest last. See CLAUDE.md for the original brief.
   Cantonese zh-HK), then Premium > Enhanced > standard. Parents can pick a voice and Normal/Slow speed
   per language on the iPad's parent screen, with a Test button. That choice is stored on the device,
   not in the synced settings, because each iPad has different voices installed.
+
+## 2026-12-09 — Japanese: stroke data trial
+
+- **Stroke data: AnimCJK** (github.com/parsimonhi/animCJK, pinned commit), not hanzi-writer-data,
+  which has no kana and uses Chinese forms. Its graphics files are in the same format as Make Me a
+  Hanzi, so Hanzi Writer uses them directly. Licence: Arphic Public License (kana also LGPL).
+  `scripts/build_strokes_ja.py` downloads it and writes `data/strokes-ja/<char>.json` (git-ignored,
+  run in the Render build step). Served by `/api/strokes/<char>?lang=ja`; it never falls back to the
+  Chinese data, because the same code point can have a different stroke order (王 田 馬).
+- **Looped kana:** AnimCJK splits a self-crossing stroke (あ ぬ の め は …) into outline pieces with
+  the same median tail. The build joins them, so あ is 3 strokes, not 4.
+- **"Already known from Chinese":** each kanji gets `tw` from comparing it with AnimCJK's Taiwan
+  (ZhHant) stroke data: same / order / count / shape / new. Grades 1–2 (240 kanji): 171 same,
+  21 order (王 田 生 右 馬 書 北…), 9 count (艹 and 辶 are 3 strokes in Japan), 5 shape, 34 new
+  (国 学 気…). Plan: "same" kanji go straight to 寫 and practise the reading; "order" ones get a
+  notice and start with 看.
+- **Trial page `/ja-test`** (no login): Watch/Trace/Write for test kana and kanji at each strictness,
+  with a "fair / too strict / too lenient" log to copy. Japanese sets wait for this trial.
+- **Draft story** `seed/private/japanese.json` (not loaded yet): はだしの王さま, mostly hiragana with
+  分かち書き spaces, furigana written as 漢字{よみ}. Kanji to write: 日 石 足 大 人 小 下 (same as
+  Chinese), 王 馬 (order differs); 国 is read only; kana words はだし じゅうたん みち あつい くつ.
+- AnimCJK's Taiwan data could later replace the hand notes for 隨 and 著 in Chinese practice.

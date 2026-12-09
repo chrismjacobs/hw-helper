@@ -35,6 +35,8 @@ class Config:
     FRONTEND_DIST = Path(os.environ.get("FRONTEND_DIST", ROOT / "frontend" / "dist"))
     STROKE_DATA_DIR = Path(os.environ.get("STROKE_DATA_DIR",
                                           ROOT / "frontend" / "node_modules" / "hanzi-writer-data"))
+    # Japanese kanji + kana (AnimCJK), built by scripts/build_strokes_ja.py.
+    STROKE_DATA_DIR_JA = Path(os.environ.get("STROKE_DATA_DIR_JA", ROOT / "data" / "strokes-ja"))
 
     S3_BUCKET = os.environ.get("S3_BUCKET") or os.environ.get("AWS_S3_BUCKET")
     S3_REGION = os.environ.get("AWS_S3_REGION") or os.environ.get("AWS_REGION")

@@ -4,7 +4,7 @@ services:
     name: shengzi-practice
     runtime: python
     plan: free # free instances sleep when idle; the offline-first PWA hides that from the child
-    buildCommand: pip install -r requirements.txt && cd frontend && npm ci && npm run build
+    buildCommand: pip install -r requirements.txt && python scripts/build_strokes_ja.py && cd frontend && npm ci && npm run build
     startCommand: flask db upgrade && gunicorn wsgi:app --workers 2 --threads 4 --timeout 120
     healthCheckPath: /api/me
     envVars:

@@ -11,3 +11,5 @@ frontend/dist/
 /text_book
 # Lesson texts (課文) copied from textbooks: copyrighted, kept out of the repo.
 /seed/private/
+# Built by scripts/build_strokes_ja.py (AnimCJK).
+/data/strokes-ja/

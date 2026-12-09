@@ -19,6 +19,7 @@ async function logout() {
     <router-link to="/admin/decks">Decks 考試</router-link>
     <router-link to="/admin/scan">Scan 掃描</router-link>
     <router-link to="/admin/strokes">Stroke notes 筆順</router-link>
+    <router-link to="/ja-test">日本語 test</router-link>
     <span style="flex:1"></span>
     <span class="muted" style="align-self:center">{{ session.adult?.email }}</span>
     <button class="pill small" @click="logout">Log out</button>

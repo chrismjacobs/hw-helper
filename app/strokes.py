@@ -13,7 +13,7 @@ from .models import CharOverride
 
 @lru_cache(maxsize=4096)
 def _load_file(directory: str, char: str) -> dict | None:
-    if not is_hanzi(char):
+    if not (is_hanzi(char) or is_kana(char)):
         return None
     path = Path(directory) / f"{char}.json"
     if not path.is_file():
@@ -34,6 +34,20 @@ def stroke_data_many(chars) -> dict[str, dict | None]:
     overrides = {o.char: o.data for o in CharOverride.query.filter(CharOverride.char.in_(chars)).all() if o.data}
     d = str(current_app.config["STROKE_DATA_DIR"])
     return {c: overrides.get(c) or _load_file(d, c) for c in chars}
+
+
+def stroke_data_ja(char: str) -> dict | None:
+    """Japanese kanji/kana (AnimCJK). Never falls back to the Chinese data: same code point,
+    different glyph or stroke order (王 田 馬). Includes "tw" (see scripts/build_strokes_ja.py)."""
+    return _load_file(str(current_app.config["STROKE_DATA_DIR_JA"]), char)
+
+
+def stroke_data_many_ja(chars) -> dict[str, dict | None]:
+    return {c: stroke_data_ja(c) for c in sorted({c for c in chars if is_hanzi(c) or is_kana(c)})}
+
+
+def is_kana(ch: str) -> bool:
+    return len(ch) == 1 and "ぁ" <= ch <= "ヿ" and ch not in "゛゜・"
 
 
 def is_hanzi(ch: str) -> bool:

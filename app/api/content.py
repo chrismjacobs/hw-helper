@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from datetime import date
 
-from flask import Blueprint, abort, jsonify
+from flask import Blueprint, abort, jsonify, request
 from sqlalchemy import or_
 
 from ..content_io import apply_set, create_set, item_out, set_out, word_out, _clean_item, _clean_word
@@ -11,7 +11,7 @@ from ..extensions import db
 from ..meanings import MeaningUnavailable, suggest_meaning
 from ..models import CharOverride, Deck, DeckAssignment, DeckSet, Group, ItemWord, SetItem, VocabSet, utcnow
 from ..security import adult_required, current_adult
-from ..strokes import is_hanzi, stroke_data
+from ..strokes import is_hanzi, stroke_data, stroke_data_ja
 from ..zhuyin import suggest
 from .util import body, get_or_404, text
 
@@ -286,8 +286,9 @@ def delete_override(char):
 
 @bp.get("/strokes/<char>")
 def strokes(char):
-    """Stroke JSON for one character (overrides first). Public: same data as the open-source package."""
-    data = stroke_data(char)
+    """Stroke JSON for one character (overrides first). Public: same data as the open-source package.
+    ?lang=ja gives Japanese kanji/kana stroke data instead."""
+    data = stroke_data_ja(char) if request.args.get("lang") == "ja" else stroke_data(char)
     if data is None:
         abort(404, "No stroke data for that character.")
     resp = jsonify(data)

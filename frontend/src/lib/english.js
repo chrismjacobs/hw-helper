@@ -31,33 +31,13 @@ export function sentences(text) {
   return parts.map((s) => s.trim()).filter(Boolean).map((s, k) => ({ k, text: s }))
 }
 
-// Read-aloud with the iPad's built-in English voice (works offline).
-export const canSpeak = typeof window !== 'undefined' && 'speechSynthesis' in window
-let voices = []
-function loadVoices() { voices = window.speechSynthesis.getVoices() }
-if (canSpeak) {
-  loadVoices()
-  window.speechSynthesis.addEventListener?.('voiceschanged', loadVoices)
-}
-function pickVoice(lang) {
-  return voices.find((v) => v.lang === lang) || voices.find((v) => v.lang.replace('_', '-') === lang)
-    || voices.find((v) => /^en/i.test(v.lang)) || null
-}
+// Read-aloud with the iPad's built-in English voice (works offline). Voice choice: lib/voices.js.
+import { canSpeak, speakWith, stopSpeaking } from './voices.js'
+export { canSpeak, stopSpeaking }
 
-export function speakEn(text, { lang = 'en-GB', rate = 0.8, onend } = {}) {
-  if (!canSpeak) return
-  const u = new SpeechSynthesisUtterance(text)
-  const v = pickVoice(lang)
-  if (v) u.voice = v
-  u.lang = v?.lang || lang
-  u.rate = rate
-  u.onend = () => onend?.()
-  u.onerror = () => onend?.()
-  window.speechSynthesis.speak(u)
-}
-
-export function stopSpeaking() {
-  if (canSpeak) window.speechSynthesis.cancel()
+// `word`: a single word, read a little slower.
+export function speakEn(text, { lang = 'en-GB', word = false, onend } = {}) {
+  speakWith('en', text, { lang, slower: word, onend })
 }
 
 // --- judging one letter ---------------------------------------------------------------------------

@@ -52,13 +52,13 @@ function readFrom(n, all) {
   const go = (k) => {
     if (r !== readRun || k >= paras.value.length) { if (r === readRun) speaking.value = null; return }
     speaking.value = k
-    speakEn(paras.value[k].text, { lang: voice.value, rate: 0.8, onend: () => (all ? go(k + 1) : r === readRun && (speaking.value = null)) })
+    speakEn(paras.value[k].text, { lang: voice.value, onend: () => (all ? go(k + 1) : r === readRun && (speaking.value = null)) })
   }
   go(n)
 }
 function tapWord(p, i) {
   stopReading()
-  speakEn(p.toks[i].t, { lang: voice.value, rate: 0.7 })
+  speakEn(p.toks[i].t, { lang: voice.value, word: true })
   picked.value = p.marks[i]
 }
 
@@ -155,7 +155,7 @@ function blankState(i) {
   return gapDone.value || k < gapIdx.value ? 'done' : k === gapIdx.value ? 'now' : 'todo'
 }
 
-function sayGap() { speakEn(gapTok.value, { lang: voice.value, rate: 0.7 }) }
+function sayGap() { speakEn(gapTok.value, { lang: voice.value, word: true }) }
 
 async function startGap(n) {
   gapN.value = n

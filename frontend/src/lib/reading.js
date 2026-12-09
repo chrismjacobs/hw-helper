@@ -81,30 +81,10 @@ export function orderStars(mistakes, n) {
 }
 
 // Read-aloud with the iPad's built-in voice (works offline once iOS has the voice). Prefers a
-// Taiwanese Mandarin voice.
-export const canSpeak = typeof window !== 'undefined' && 'speechSynthesis' in window
-let voice = null
-function pickVoice() {
-  const vs = window.speechSynthesis.getVoices()
-  voice = vs.find((v) => v.lang === 'zh-TW') || vs.find((v) => /^zh[-_](TW|Hant)/i.test(v.lang))
-    || vs.find((v) => /^zh/i.test(v.lang)) || null
-}
-if (canSpeak) {
-  pickVoice()
-  window.speechSynthesis.addEventListener?.('voiceschanged', pickVoice)
-}
+// Taiwanese Mandarin voice; the parent can pick another on the device (lib/voices.js).
+import { canSpeak, speakWith, stopSpeaking } from './voices.js'
+export { canSpeak, stopSpeaking }
 
-export function speak(text, { rate = 0.8, onend } = {}) {
-  if (!canSpeak) return
-  const u = new SpeechSynthesisUtterance(text)
-  u.lang = voice?.lang || 'zh-TW'
-  if (voice) u.voice = voice
-  u.rate = rate
-  u.onend = () => onend?.()
-  u.onerror = () => onend?.()
-  window.speechSynthesis.speak(u)
-}
-
-export function stopSpeaking() {
-  if (canSpeak) window.speechSynthesis.cancel()
+export function speak(text, { onend } = {}) {
+  speakWith('zh', text, { lang: 'zh-TW', onend })
 }

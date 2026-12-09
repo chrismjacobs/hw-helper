@@ -4,6 +4,7 @@ import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import DigitPin from '../../components/DigitPin.vue'
 import SettingsForm from '../../components/SettingsForm.vue'
+import VoicePicker from '../../components/VoicePicker.vue'
 import { offline, saveSettingsOnDevice, signOutDevice } from '../../lib/offline.js'
 import { checkPin } from '../../lib/util.js'
 import { post } from '../../api.js'
@@ -61,6 +62,7 @@ async function signOut() {
       <router-link to="/" class="pill">← Back</router-link>
     </div>
     <template v-else>
+      <VoicePicker :en-lang="draft?.spelling?.voice || 'en-GB'" />
       <SettingsForm v-model="draft" />
       <div class="row" style="margin-top:16px">
         <button class="pill primary" @click="save">Save 儲存</button>

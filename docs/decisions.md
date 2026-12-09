@@ -140,3 +140,9 @@ Newest last. See CLAUDE.md for the original brief.
   9 challenge). "Follow-me carpets" for 隨身地毯; it ends by saying they are shoes, which the Chinese
   leaves for the reader to infer. Adapted from the publisher's text, so it lives in
   `seed/private/english.json` (git-ignored) and `flask seed` loads it into a deck "English spelling".
+- **Read-aloud voices (2026-12-09):** the first voice iPadOS lists for a language is often a robotic
+  Eloquence voice (Eddy, Rocko, Flo…) or a novelty one, which sounded bad. `lib/voices.js` now leaves
+  those out and ranks the rest: the chosen accent first (en-GB / en-US; zh-TW for Chinese, never
+  Cantonese zh-HK), then Premium > Enhanced > standard. Parents can pick a voice and Normal/Slow speed
+  per language on the iPad's parent screen, with a Test button. That choice is stored on the device,
+  not in the synced settings, because each iPad has different voices installed.

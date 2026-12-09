@@ -43,7 +43,7 @@ const boxSize = computed(() => {
   return Math.max(56, Math.min(110, Math.floor((Math.min(window.innerWidth, 1100) - 80) / n) - 12))
 })
 
-function say() { if (item.value) speakEn(item.value.char, { lang: voice.value, rate: 0.75 }) }
+function say() { if (item.value) speakEn(item.value.char, { lang: voice.value, word: true }) }
 
 function start() {
   finished.value = false
@@ -72,7 +72,7 @@ async function onComplete({ mistakes, letters }) {
     : earned.value === 3 ? '太棒了！ Perfect!'
       : earned.value === 2 ? `Great job! 很不錯！ ${mistakes} slip${mistakes > 1 ? 's' : ''}.`
         : 'You finished it! 再加油！ Try again for more stars.'
-  speakEn(item.value.char, { lang: voice.value, rate: 0.75 })
+  speakEn(item.value.char, { lang: voice.value, word: true })
   await recordAttempt({ targetType: 'item', targetId: item.value.id, mode: mode.value === 'copy' ? 'trace' : 'spell', mistakes, stars: earned.value, durationMs: performance.now() - started })
 }
 

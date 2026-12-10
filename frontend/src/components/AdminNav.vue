@@ -18,7 +18,7 @@ async function logout() {
     <router-link to="/admin/sets">Sets 生字</router-link>
     <router-link to="/admin/decks">Decks 考試</router-link>
     <router-link to="/admin/scan">Scan 掃描</router-link>
-    <router-link to="/admin/strokes">Stroke notes 筆順</router-link>
+    <router-link to="/admin/strokes">Strokes 筆順</router-link>
     <router-link to="/quest">Homework Quest</router-link>
     <router-link to="/ja-test">日本語 test</router-link>
     <span style="flex:1"></span>

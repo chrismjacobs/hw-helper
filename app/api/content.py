@@ -244,9 +244,12 @@ def assign_deck(did):
 
 # --- Taiwan stroke-order notices / overrides ----------------------------------------------------
 
-def override_out(o: CharOverride) -> dict:
-    return {"char": o.char, "note": o.note, "has_data": bool(o.data),
-            "updated_at": o.updated_at.isoformat() if o.updated_at else None}
+def override_out(o: CharOverride, with_data: bool = False) -> dict:
+    d = {"char": o.char, "note": o.note, "has_data": bool(o.data),
+         "updated_at": o.updated_at.isoformat() if o.updated_at else None}
+    if with_data:
+        d["strokes"] = o.data["strokes"] if o.data else None  # to draw the changed shape in the list
+    return d
 
 
 def valid_stroke_data(sd) -> bool:
@@ -267,7 +270,8 @@ def valid_stroke_data(sd) -> bool:
 @bp.get("/char-overrides")
 @adult_required
 def list_overrides():
-    return jsonify(overrides=[override_out(o) for o in CharOverride.query.order_by(CharOverride.char).all()])
+    return jsonify(overrides=[override_out(o, with_data=True)
+                              for o in CharOverride.query.order_by(CharOverride.char).all()])
 
 
 @bp.put("/char-overrides/<char>")

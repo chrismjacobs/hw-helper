@@ -259,6 +259,8 @@ onMounted(async () => {
             <button class="pill small" title="Move down" @click="move(s.items, i, 1)">↓</button>
             <button class="pill small danger" @click="s.items.splice(i, 1)">✕</button>
           </div>
+          <router-link v-if="isHanzi(item.char)" class="pill small" :to="`/admin/strokes?char=${encodeURIComponent(item.char)}`"
+                       title="Redraw this character's strokes (opens Stroke notes; save the set first)">✏️ 筆順</router-link>
           <span v-if="item.uncertain" class="badge">⚠ check</span>
         </div>
 

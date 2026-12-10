@@ -29,6 +29,10 @@ def stroke_data(char: str) -> dict | None:
     return _load_file(str(current_app.config["STROKE_DATA_DIR"]), char)
 
 
+def standard_stroke_data(char: str) -> dict | None:
+    return _load_file(str(current_app.config["STROKE_DATA_DIR"]), char)
+
+
 def stroke_data_many(chars) -> dict[str, dict | None]:
     chars = sorted({c for c in chars if is_hanzi(c)})
     overrides = {o.char: o.data for o in CharOverride.query.filter(CharOverride.char.in_(chars)).all() if o.data}

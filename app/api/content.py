@@ -11,7 +11,7 @@ from ..extensions import db
 from ..meanings import MeaningUnavailable, suggest_meaning
 from ..models import CharOverride, Deck, DeckAssignment, DeckSet, Group, ItemWord, SetItem, VocabSet, utcnow
 from ..security import adult_required, current_adult
-from ..strokes import is_hanzi, stroke_data, stroke_data_ja
+from ..strokes import is_hanzi, standard_stroke_data, stroke_data, stroke_data_ja
 from ..zhuyin import suggest
 from .util import body, get_or_404, text
 
@@ -249,6 +249,21 @@ def override_out(o: CharOverride) -> dict:
             "updated_at": o.updated_at.isoformat() if o.updated_at else None}
 
 
+def valid_stroke_data(sd) -> bool:
+    """hanzi-writer JSON: 1–64 strokes, each an SVG path string with a median of [x, y] points."""
+    if not (isinstance(sd, dict) and isinstance(sd.get("strokes"), list) and isinstance(sd.get("medians"), list)):
+        return False
+    strokes, medians = sd["strokes"], sd["medians"]
+    if not 1 <= len(strokes) <= 64 or len(strokes) != len(medians):
+        return False
+    num = (int, float)
+    return (all(isinstance(s, str) and 0 < len(s) <= 40_000 for s in strokes)
+            and all(isinstance(m, list) and 1 <= len(m) <= 200
+                    and all(isinstance(p, list) and len(p) == 2 and all(isinstance(v, num) and not isinstance(v, bool)
+                                                                       for v in p) for p in m)
+                    for m in medians))
+
+
 @bp.get("/char-overrides")
 @adult_required
 def list_overrides():
@@ -265,9 +280,7 @@ def put_override(char):
     o.note = text(data, "note", 500)
     if "data" in data:
         sd = data["data"]
-        if sd is not None and not (isinstance(sd, dict) and isinstance(sd.get("strokes"), list)
-                                   and isinstance(sd.get("medians"), list)
-                                   and len(sd["strokes"]) == len(sd["medians"])):
+        if sd is not None and not valid_stroke_data(sd):
             abort(400, "Override data must be hanzi-writer JSON with matching strokes and medians.")
         o.data = sd
     db.session.add(o)
@@ -287,12 +300,19 @@ def delete_override(char):
 @bp.get("/strokes/<char>")
 def strokes(char):
     """Stroke JSON for one character (overrides first). Public: same data as the open-source package.
-    ?lang=ja gives Japanese kanji/kana stroke data instead."""
-    data = stroke_data_ja(char) if request.args.get("lang") == "ja" else stroke_data(char)
+    ?lang=ja gives Japanese kanji/kana stroke data instead; ?standard=1 the package data, ignoring
+    any override (the stroke editor starts from it)."""
+    if request.args.get("lang") == "ja":
+        data = stroke_data_ja(char)
+    elif request.args.get("standard"):
+        data = standard_stroke_data(char)
+    else:
+        data = stroke_data(char)
     if data is None:
         abort(404, "No stroke data for that character.")
     resp = jsonify(data)
-    resp.headers["Cache-Control"] = "public, max-age=86400"
+    # Short cache: a stroke fix saved in the editor should show up the same day.
+    resp.headers["Cache-Control"] = "public, max-age=600"
     return resp
 
 

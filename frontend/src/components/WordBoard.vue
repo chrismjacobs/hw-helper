@@ -41,7 +41,8 @@ onMounted(() => {
 onBeforeUnmount(() => { run++; ro?.disconnect() })
 
 const writers = () => boards.slice(0, n.value).map((b) => b?.writer).filter(Boolean)
-const stateOf = (i) => (current.value < 0 ? '' : i === current.value ? 'now' : i > current.value ? 'wait' : '')
+const kept = ref([])
+const stateOf = (i) => (current.value < 0 || kept.value.includes(i) ? '' : i === current.value ? 'now' : i > current.value ? 'wait' : '')
 
 function cancel() {
   run++
@@ -65,29 +66,37 @@ async function watchAll(onDone) {
 }
 
 // memory = 寫 mode (no outline unless the parent allows a faint one).
-async function quiz({ memory, onCorrect, onMistake, onCharDone, onComplete }) {
+// keep: positions already written well; they are shown and skipped. onComplete gets the slips in
+// this run and the slips per position (null for the kept ones).
+async function quiz({ memory, keep = [], onCorrect, onMistake, onCharDone, onComplete }) {
   cancel()
   const r = run
   await nextTick()
+  kept.value = keep
   const faint = memory && props.settings.write_mode?.faint_outline
-  for (const w of writers()) {
-    if (memory && !faint) { w.hideOutline(); continue }
+  writers().forEach((w, k) => {
+    if (keep.includes(k)) { w.showCharacter(); return }
+    if (memory && !faint) { w.hideOutline(); return }
     w.updateColor('outlineColor', faint ? mix(colors.value.outline, colors.value.paper, 0.6) : colors.value.outline)
     w.showOutline()
-  }
+  })
   let mistakes = 0
-  const go = (k) => {
+  const perChar = writers().map(() => null)
+  const todo = writers().map((_, k) => k).filter((k) => !keep.includes(k))
+  const go = (j) => {
     if (r !== run) return
-    if (k >= writers().length) { current.value = -1; onComplete?.(mistakes); return }
+    if (j >= todo.length) { current.value = -1; onComplete?.(mistakes, perChar); return }
+    const k = todo[j]
     current.value = multi.value ? k : -1
     writers()[k].quiz({
       onCorrectStroke: () => onCorrect?.(),
       onMistake: (d) => onMistake?.(d),
       onComplete: (d) => {
         mistakes += d.totalMistakes
+        perChar[k] = d.totalMistakes
         writers()[k].showCharacter()
-        if (k < writers().length - 1) onCharDone?.(k)
-        go(k + 1)
+        if (j < todo.length - 1) onCharDone?.(k)
+        go(j + 1)
       },
     })
   }

@@ -5,6 +5,9 @@ DEFAULT_SETTINGS = {
     "colors": {"stroke": "#e8770e", "outline": "#d9d3c4", "drawing": "#2f7d5a",
                "paper": "#fffdf6", "highlight": "#ff9a1f", "accent": "#2f7d5a", "theme": "light"},
     "strictness": "normal",  # gentle | normal | test
+    # Words: char = a character written within the 3-star slips is kept, Again redoes only the
+    # others · word = the whole word again, in one go
+    "word_strictness": "char",
     "hint_after_misses": 3,  # 0 = never
     "write_mode": {"show_meaning": True, "faint_outline": False},
     "stars": {"three": 0, "two_max_slips_per_char": 3},
@@ -45,6 +48,8 @@ def merge_settings(base: dict | None, update: dict | None = None) -> dict:
             out["colors"]["theme"] = colors["theme"]
         if src.get("strictness") in ("gentle", "normal", "test"):
             out["strictness"] = src["strictness"]
+        if src.get("word_strictness") in ("char", "word"):
+            out["word_strictness"] = src["word_strictness"]
         if _is_int(src.get("hint_after_misses")) and 0 <= src["hint_after_misses"] <= 10:
             out["hint_after_misses"] = src["hint_after_misses"]
         wm = src.get("write_mode") or {}

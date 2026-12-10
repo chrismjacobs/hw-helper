@@ -259,6 +259,17 @@ Newest last. See CLAUDE.md for the original brief.
   `quest_profiles.settings`; changes re-time a running session too, because replay uses the current
   settings.
 
+- **Word strictness** (`settings.word_strictness`): `char` (default): after 寫 of a word, ↺ Again
+  keeps the characters written within the 3-star slips and only asks for the others; stars come from
+  the whole word (kept characters count with their earlier slips). `word`: the whole word again, in
+  one go. Only in the 生字 practice screen for now.
+
+- **Stroke editor** (Stroke notes → ✏️ Redraw strokes): redraw a stroke with the Pencil, add,
+  delete and reorder strokes, preview (animate / try writing), save as `char_overrides.data`.
+  A drawn line is smoothed and simplified into the median; the outline is round blobs plus bands
+  along it (all wound the same way, so the nonzero fill draws their union), easing to 80% width at
+  the end. Rotating (`flask strokes adjust`) was not enough for shapes like ⺼ and 阝.
+
 - **One character per level** is allowed: vocab tasks take up to 20 levels (time tasks stay at 4).
   A finished character every couple of minutes is a better motivator than a long level. Setup has a
   "1 per level" button, and while it's on, changing the count moves the levels with it. With more

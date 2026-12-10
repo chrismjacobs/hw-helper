@@ -117,6 +117,23 @@ def test_full_flow(app, adult):
     assert r.json["settings"]["test_only"] is True
     r = kid.put("/api/student/settings", json={"parent_pin": "2468", "settings": {"test_only": "yes"}})
     assert r.json["settings"]["test_only"] is True  # non-bool ignored
+    assert r.json["settings"]["word_strictness"] == "char"  # default: good characters are kept
+    r = kid.put("/api/student/settings", json={"parent_pin": "2468", "settings": {"word_strictness": "word"}})
+    assert r.json["settings"]["word_strictness"] == "word"
+    r = kid.put("/api/student/settings", json={"parent_pin": "2468", "settings": {"word_strictness": "loose"}})
+    assert r.json["settings"]["word_strictness"] == "word"  # invalid value ignored
+
+    # Redrawn strokes (the stroke editor): saved as an override, served first, standard still reachable.
+    std = adult.get("/api/strokes/國?standard=1").json
+    drawn = {"strokes": std["strokes"][:-1] + ["M 100 100 L 200 100 L 200 140 Z"],
+             "medians": std["medians"][:-1] + [[[100, 120], [200, 120]]]}
+    assert adult.put("/api/char-overrides/國", json={"note": "", "data": drawn}).status_code == 200
+    assert adult.get("/api/strokes/國").json["strokes"][-1] == "M 100 100 L 200 100 L 200 140 Z"
+    assert adult.get("/api/strokes/國?standard=1").json == std
+    assert kid.get("/api/bundle").json["strokes"]["國"]["medians"][-1] == [[100, 120], [200, 120]]
+    for bad in ({"strokes": ["M 0 0 Z"], "medians": []}, {"strokes": [], "medians": []},
+                {"strokes": ["M 0 0 Z"], "medians": [[["a", 1]]]}, {"strokes": [1], "medians": [[[0, 0]]]}):
+        assert adult.put("/api/char-overrides/國", json={"data": bad}).status_code == 400
     assert r.json["settings"]["colors"]["accent"] == "#2f7d5a"
     r = kid.put("/api/student/settings", json={"parent_pin": "2468", "settings": {"colors": {"accent": "#1f6fb2"}}})
     assert r.json["settings"]["colors"]["accent"] == "#1f6fb2"

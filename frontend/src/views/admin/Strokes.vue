@@ -4,6 +4,14 @@
 import { computed, onMounted, ref } from 'vue'
 import { del, get, put } from '../../api.js'
 import AdminNav from '../../components/AdminNav.vue'
+import StrokeEditor from '../../components/StrokeEditor.vue'
+
+const editing = ref('') // character open in the stroke editor
+function openEditor(c) {
+  editing.value = c
+  form.value = { char: '', note: '', json: '' }
+}
+const noteOf = (c) => overrides.value.find((x) => x.char === c)?.note || ''
 
 const overrides = ref([])
 const chars = ref('')
@@ -19,6 +27,7 @@ async function load() {
 const flagged = computed(() => new Set(overrides.value.map((o) => o.char)))
 
 function edit(c) {
+  editing.value = ''
   const o = overrides.value.find((x) => x.char === c)
   form.value = { char: c, note: o?.note || '此字筆順在臺灣可能不同，請以課本為準。Taiwan stroke order may differ. Follow the textbook.', json: '' }
 }
@@ -51,14 +60,21 @@ onMounted(load)
     <AdminNav />
     <h1>Stroke-order notes 筆順提醒</h1>
     <p class="muted">The stroke data follows mainland rules. Known Taiwan differences: 阝 on the left (3 strokes, not 2, e.g. 隨),
-      艹 (4 strokes, not 3, e.g. 著), and 成. Flag a character to show the child a notice. Tap a character below to flag it.</p>
+      艹 (4 strokes, not 3, e.g. 著), and 成. Tap a character below to add a notice for the child or to
+      <b>redraw its strokes</b> with the Pencil (redraw a stroke, add or delete strokes, change their order).</p>
 
     <div class="card chars zh">
       <button v-for="c in chars" :key="c" class="ch" :class="{ on: flagged.has(c) }" @click="edit(c)">{{ c }}</button>
     </div>
 
+    <StrokeEditor v-if="editing" :key="editing" :char="editing" :note="noteOf(editing)"
+                  @saved="load" @close="editing = ''" />
+
     <form v-if="form.char" class="card editor" @submit.prevent="save">
-      <h2 class="zh" style="margin:0">{{ form.char }}</h2>
+      <div class="row" style="justify-content:space-between">
+        <h2 class="zh" style="margin:0">{{ form.char }}</h2>
+        <button class="pill small primary" type="button" @click="openEditor(form.char)">✏️ Redraw strokes</button>
+      </div>
       <label>Notice shown to the child <textarea v-model="form.note" class="zh" rows="2" maxlength="500"></textarea></label>
       <label>Optional: corrected hanzi-writer JSON ({"strokes": [...], "medians": [...]}) <textarea v-model="form.json" rows="3"></textarea></label>
       <div class="row"><button class="pill primary small" type="submit">Save</button><button class="pill small" type="button" @click="form.char = ''">Cancel</button></div>
@@ -73,7 +89,7 @@ onMounted(load)
           <td class="zh" style="font-size:26px">{{ o.char }}</td>
           <td class="zh">{{ o.note }}</td>
           <td>{{ o.has_data ? 'yes' : '—' }}</td>
-          <td class="row"><button class="pill small" @click="edit(o.char)">Edit</button><button class="pill small danger" @click="remove(o.char)">Remove</button></td>
+          <td class="row"><button class="pill small" @click="edit(o.char)">Edit</button><button class="pill small" @click="openEditor(o.char)">Strokes</button><button class="pill small danger" @click="remove(o.char)">Remove</button></td>
         </tr>
       </tbody>
     </table>

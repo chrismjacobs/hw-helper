@@ -89,13 +89,28 @@ function persist() {
   localStorage.setItem(memKey, JSON.stringify({ view: view.value, idx: idx.value }))
 }
 
-async function setMode(m) {
+// 寫 a word with word_strictness 'char': slips per character of the last attempt. On Again, the
+// characters within the 3-star slips stay and only the others are written again.
+let charSlips = null
+const keepGood = computed(() => settings.value?.word_strictness !== 'word')
+function goodChars() {
+  const three = settings.value?.stars?.three ?? 0
+  return (charSlips || []).map((v, k) => (v <= three ? k : -1)).filter((k) => k >= 0)
+}
+
+async function setMode(m, again = false) {
   if (testOnly.value) m = 'write'
   if (m === 'write' && writeLocked.value) return
+  let keep = []
+  if (again && m === 'write' && keepGood.value && charSlips && chars.value.length > 1) keep = goodChars()
+  if (keep.length >= chars.value.length) keep = []
+  if (!keep.length) charSlips = null
   mode.value = m
   finished.value = false
   done.value = 0
+  const strokesOf = (c) => offline.bundle.strokes[c]?.strokes.length || 0
   total.value = Math.max(1, strokeCount.value)
+  done.value = keep.reduce((a, k) => a + strokesOf(chars.value[k]), 0)
   started = performance.now()
   await nextTick()
   const b = board.value
@@ -110,11 +125,13 @@ async function setMode(m) {
     return
   }
   const memory = m === 'write'
-  say(memory
-    ? (multi ? 'Write the whole word from its sound. 聽音寫詞語！' : 'No outline this time. Write it from memory! 憑記憶寫寫看！')
-    : 'Trace each stroke in order, inside the grey shape. 照著描。')
+  say(keep.length ? 'Your good characters stay. Just write the others again. 寫得好的字留著，再寫其他的！'
+    : memory
+      ? (multi ? 'Write the whole word from its sound. 聽音寫詞語！' : 'No outline this time. Write it from memory! 憑記憶寫寫看！')
+      : 'Trace each stroke in order, inside the grey shape. 照著描。')
   b.quiz({
     memory,
+    keep,
     onCorrect: () => { snd.ding(); done.value += 1 },
     onMistake: (d) => {
       snd.oops()
@@ -123,13 +140,17 @@ async function setMode(m) {
         : 'Not that stroke yet, try again. 再試一次！', true)
     },
     onCharDone: () => { snd.next(); say('Good! Next character. 下一個字！') },
-    onComplete: (mistakes) => finish(memory, mistakes),
+    onComplete: (mistakes, perChar) => finish(memory, mistakes, perChar),
   })
 }
 
-async function finish(memory, mistakes) {
+async function finish(memory, mistakes, perChar) {
   const n = chars.value.length
+  // Kept characters count with the slips they were written with.
+  if (memory && charSlips) mistakes = perChar.reduce((a, v, k) => a + (v ?? charSlips[k]), 0)
+  if (memory) charSlips = perChar.map((v, k) => v ?? charSlips?.[k] ?? 0)
   const earned = starsFor(memory ? 'write' : 'trace', mistakes, n, settings.value)
+  const redoSome = memory && keepGood.value && n > 1 && earned < 3 && goodChars().length > 0
   finished.value = true
   if (!memory) {
     say(mistakes === 0 ? 'Perfect tracing! 太棒了！ Try 寫 from memory for more stars.' : 'Done! 完成了！ Now try 寫 from memory.')
@@ -137,6 +158,7 @@ async function finish(memory, mistakes) {
     say(earned === 3 ? 'Perfect from memory! 太棒了！ Perfect!'
       : earned === 2 ? `Great job! 很不錯！ Only ${mistakes} slip${mistakes > 1 ? 's' : ''}.`
         : 'You finished it! 再加油！ Try again for more stars.')
+    if (redoSome) msg.value += ' Tap ↺ Again to rewrite only the characters with slips. 按「↺ Again」只重寫有錯的字。'
   }
   snd.fanfare()
   board.value?.burst(earned)
@@ -253,7 +275,7 @@ function maskWord(w) {
           </template>
         </div>
         <div class="row">
-          <button class="pill" @click="board?.cancel(); setMode(mode)">↺ Again</button>
+          <button class="pill" @click="board?.cancel(); setMode(mode, true)">↺ Again</button>
           <button class="pill primary" @click="nextTarget">Next →</button>
         </div>
       </section>

@@ -51,6 +51,27 @@ def register_cli(app: Flask) -> None:
         db.session.commit()
         click.echo(f"Created {role} {email}")
 
+    @app.cli.command("set-login")
+    @click.argument("email")
+    @click.option("--new-email", default=None, help="Change the sign-in email to this.")
+    @click.option("--password", prompt=True, hide_input=True, confirmation_prompt=True)
+    def set_login(email: str, new_email: str | None, password: str):
+        """Change an adult's sign-in email and/or password. Signed-in devices stay signed in."""
+        adult = Adult.query.filter_by(email=email.strip().lower()).first()
+        if not adult:
+            raise click.ClickException("Unknown email.")
+        if new_email:
+            new_email = new_email.strip().lower()
+            if "@" not in new_email:
+                raise click.ClickException("That is not an email.")
+            if Adult.query.filter(Adult.email == new_email, Adult.id != adult.id).first():
+                raise click.ClickException("That email is already used by another account.")
+            adult.email = new_email
+        if password:
+            adult.password_hash = generate_password_hash(password)
+        db.session.commit()
+        click.echo(f"Sign in as {adult.email} now.")
+
     @app.cli.command("set-parent-pin")
     @click.argument("email")
     @click.argument("pin")

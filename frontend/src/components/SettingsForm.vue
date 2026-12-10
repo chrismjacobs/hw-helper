@@ -46,6 +46,12 @@ s.spelling = { case: 'fix', feedback: 'each', spare: 0, voice: 'en-GB', show_mea
           <option value="test">Test — strict, like a real test</option>
         </select>
       </label>
+      <label>Words (詞語)
+        <select v-model="s.word_strictness">
+          <option value="char">Keep good characters: Again redoes only the ones with slips</option>
+          <option value="word">Whole word in one go: Again redoes every character</option>
+        </select>
+      </label>
       <label>Show a hint after this many misses on one stroke (0 = never). Also applies in test mode.
         <input v-model.number="s.hint_after_misses" type="number" min="0" max="10">
       </label>

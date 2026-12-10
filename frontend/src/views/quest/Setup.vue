@@ -75,6 +75,17 @@ function changeSet(t) {
 function maxLevels(t) {
   return isVocab(t) ? Math.max(1, Math.min(4, t.count || 1)) : 4
 }
+// "About 26 minutes in all", plus the time per character for vocab tasks.
+function timeNote(t) {
+  const levels = Math.min(t.levels, maxLevels(t))
+  const total = levels * t.minutes_per_level
+  let s = `About ${total} minutes in all`
+  if (isVocab(t) && t.count) {
+    const per = total / t.count
+    s += ` · about ${per >= 10 ? Math.round(per) : Math.round(per * 10) / 10} min per character`
+  }
+  return s
+}
 function groups(t) {
   const chars = (setById(t.set_id)?.chars || []).slice(0, t.count)
   while (chars.length < t.count) chars.push(null)
@@ -183,7 +194,7 @@ onMounted(async () => {
               <button @click="step(t, 'levels', 1, 1, maxLevels(t))">+</button>
             </div>
             <div class="stepper">
-              <span>Min / level</span>
+              <span>Minutes per level</span>
               <button @click="step(t, 'minutes_per_level', -1, 1, 60)">−</button>
               <b>{{ t.minutes_per_level }}</b>
               <button @click="step(t, 'minutes_per_level', 1, 1, 60)">+</button>
@@ -192,6 +203,7 @@ onMounted(async () => {
           <div v-if="isVocab(t)" class="groups zh">
             <span v-for="(g, k) in groups(t)" :key="k">{{ g }}</span>
           </div>
+          <p class="q-muted time-note">{{ timeNote(t) }}</p>
         </div>
         <button class="add" :disabled="tasks.length >= 8" @click="tasks.push(newTask(templates[0]))">+ Add task</button>
         <button class="primary" :disabled="saving || !tasks.length" @click="submit">Ready — go to the remote</button>
@@ -274,6 +286,7 @@ select, input { flex: 1; min-height: 44px; border-radius: 12px; border: 1px soli
 .small { min-height: 44px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--border); background: transparent;
   color: var(--text-2); font-size: 15px; font-weight: 800; display: inline-flex; align-items: center; text-decoration: none }
 .link-row code { display: block; font-size: 12px; color: var(--text-3); word-break: break-all; background: var(--bg-remote); padding: 8px; border-radius: 10px }
+.time-note { margin: 0 }
 .qr { align-self: center; background: #fff; border-radius: 12px; padding: 8px; image-rendering: pixelated }
 .buddy-row { display: flex; gap: 14px; align-items: center }
 .buddy-form { flex: 1; display: flex; flex-direction: column; gap: 10px }

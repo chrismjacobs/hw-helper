@@ -259,6 +259,11 @@ Newest last. See CLAUDE.md for the original brief.
   `quest_profiles.settings`; changes re-time a running session too, because replay uses the current
   settings.
 
+- **One character per level** is allowed: vocab tasks take up to 20 levels (time tasks stay at 4).
+  A finished character every couple of minutes is a better motivator than a long level. Setup has a
+  "1 per level" button, and while it's on, changing the count moves the levels with it. With more
+  than 6 levels the display draws two rows of smaller blocks.
+
 ## 2026-12-10 — New pages after a deploy: unknown addresses wait for the update
 
 - Problem: right after the Quest deploy, typing `/quest/setup` showed the saved (old) app, whose

@@ -204,8 +204,8 @@ function pick(id) {
 .head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px }
 .crumb { font-size: 13px; color: var(--text-3); font-weight: 700 }
 .title { font-size: 24px; font-weight: 800; margin: 2px 0 6px; line-height: 1.2 }
-.pips { display: flex; gap: 6px }
-.pips i { width: 22px; height: 8px; border-radius: 4px; background: var(--track-2) }
+.pips { display: flex; gap: 6px; max-width: 100% }
+.pips i { flex: 0 1 22px; min-width: 6px; height: 8px; border-radius: 4px; background: var(--track-2) }
 .pips i.done { background: var(--accent) }
 .pips i.cur { background: var(--accent-deep); box-shadow: inset 0 0 0 2px var(--accent) }
 .presence { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: var(--text-3); white-space: nowrap; padding-top: 2px }

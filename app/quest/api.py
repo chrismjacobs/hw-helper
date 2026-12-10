@@ -17,6 +17,8 @@ bp = Blueprint("quest", __name__)
 BUDDY_COLORS = ["#4DA3FF", "#3CC6B0", "#9B8CFF", "#FF8A5B", "#F5C451", "#FF6FA8"]
 MAX_TASKS = 8
 MAX_CHARS = 60  # characters in one vocab task
+MAX_LEVELS = 4  # time tasks
+MAX_VOCAB_LEVELS = 20  # vocab tasks can go down to one character per level
 
 
 def own_student(sid: int) -> Student:
@@ -140,7 +142,8 @@ def create_session(sid: int):
         if not isinstance(r, dict) or r.get("template_id") not in templates:
             abort(400, "Pick a task from the list.")
         tpl = templates[r["template_id"]]
-        levels = _int(r.get("levels"), 1, 4, "Levels")
+        max_levels = MAX_VOCAB_LEVELS if tpl.kind == "vocab" else MAX_LEVELS
+        levels = _int(r.get("levels"), 1, max_levels, "Levels")
         minutes = _int(r.get("minutes_per_level"), 1, 60, "Minutes per level")
         task = QuestSessionTask(template_id=tpl.id, name=tpl.name, icon=tpl.icon, kind=tpl.kind,
                                 position=pos, levels=levels, minutes_per_level=minutes)

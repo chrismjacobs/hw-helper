@@ -71,9 +71,16 @@ const blocks = computed(() => {
   })
 })
 
+// More than 6 levels (e.g. one character per level) go in two rows of smaller blocks.
+const levelCols = computed(() => {
+  const n = blocks.value.length || 1
+  return n > 6 ? Math.ceil(n / 2) : n
+})
+const levelGap = computed(() => (blocks.value.length > 6 ? 8 : 12))
+
 function charSize(n) {
-  const levels = blocks.value.length || 1
-  const bw = (QUEST_W - 12 * (levels - 1)) / levels - 20
+  const cols = levelCols.value
+  const bw = (QUEST_W - levelGap.value * (cols - 1)) / cols - (cols > 6 ? 10 : 20)
   return Math.max(14, Math.min(34, Math.floor(bw / (n * 1.08))))
 }
 
@@ -164,9 +171,10 @@ onBeforeUnmount(() => {
           <BuddySvg :pose="pose" :color="snap.buddy.color" :size="220" />
           <div class="buddy-note">{{ note }}</div>
         </aside>
-        <main class="quest">
+        <main class="quest" :class="{ 'many-levels': blocks.length > 6 }">
           <h1 class="task-title">{{ status === 'setup' ? 'Getting ready' : (allDone && !celebrating ? 'All done!' : shownTask?.name) }}</h1>
-          <div class="levels">
+          <div class="levels" :class="{ 'two-rows': blocks.length > 6 }"
+               :style="{ gridTemplateColumns: `repeat(${levelCols}, 1fr)`, gap: levelGap + 'px' }">
             <div v-for="(b, i) in blocks" :key="`${shownTask.id}-${i}`" class="level" :class="b.state">
               <template v-if="b.state === 'current'">
                 <div class="level-fill" :style="{ width: vals.shown * 100 + '%' }"></div>
@@ -228,8 +236,10 @@ onBeforeUnmount(() => {
 .task-title { margin: 0; font-size: 48px; font-weight: 800; letter-spacing: -0.5px; line-height: 1.1;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-.levels { display: flex; gap: 12px; }
-.level { flex: 1; height: 72px; border-radius: 18px; background: var(--track);
+.levels { display: grid; gap: 12px; }
+.levels.two-rows .level { height: 54px; border-radius: 14px; }
+.quest.many-levels { gap: 28px; }
+.level { height: 72px; border-radius: 18px; background: var(--track);
   position: relative; overflow: hidden; box-sizing: border-box; transition: background .4s ease; }
 .level.done { background: var(--accent); }
 .level.current { border: 4px solid var(--accent); background: var(--accent-deep); }

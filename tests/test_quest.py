@@ -127,9 +127,9 @@ def test_vocab_task_by_count(app, adult):
     st = _student(adult)
     tpl = next(t for t in adult.get(f"/api/quest/students/{st['id']}").json["templates"] if t["kind"] == "vocab")
 
-    def make(**extra):
+    def make(levels=4, **extra):
         return adult.post(f"/api/quest/students/{st['id']}/sessions", json={"tasks": [
-            {"template_id": tpl["id"], "levels": 4, "minutes_per_level": 5, **extra}]})
+            {"template_id": tpl["id"], "levels": levels, "minutes_per_level": 5, **extra}]})
 
     assert make().status_code == 400  # neither a number nor a set
     # Just a number: placeholders (dots on the display), 13 in 4 levels -> 4, 3, 3, 3.
@@ -139,6 +139,12 @@ def test_vocab_task_by_count(app, adult):
     chars = make(count=5, set_id=set_ids[0]).json["snapshot"]["tasks"][0]["level_chars"]
     assert sum(chars, []) == ["國", "赤", "定", "涼", "宮"]
     assert make(count=0).status_code == 400
+    # One character per level, up to 20 levels for vocab; time tasks stay at 4 at most.
+    assert make(levels=13, count=13).json["snapshot"]["tasks"][0]["levels"] == 13
+    assert make(levels=21, count=21).status_code == 400
+    time_tpl = next(t for t in adult.get(f"/api/quest/students/{st['id']}").json["templates"] if t["kind"] == "time")
+    assert adult.post(f"/api/quest/students/{st['id']}/sessions", json={"tasks": [
+        {"template_id": time_tpl["id"], "levels": 5, "minutes_per_level": 5}]}).status_code == 400
 
 
 def test_socket_push(app, adult):

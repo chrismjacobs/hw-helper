@@ -73,7 +73,7 @@ function changeSet(t) {
   t.levels = Math.min(t.levels, maxLevels(t))
 }
 function maxLevels(t) {
-  return isVocab(t) ? Math.max(1, Math.min(4, t.count || 1)) : 4
+  return isVocab(t) ? Math.max(1, Math.min(20, t.count || 1)) : 4
 }
 // "About 26 minutes in all", plus the time per character for vocab tasks.
 function timeNote(t) {
@@ -92,6 +92,12 @@ function groups(t) {
   return split(chars, t.levels).map((g) => g.map((c) => c || '●').join(''))
 }
 function step(t, key, d, lo, hi) { t[key] = Math.max(lo, Math.min(hi, t[key] + d)) }
+// With one character per level, levels follow the count.
+function stepCount(t, d) {
+  const oneEach = t.levels >= maxLevels(t)
+  step(t, 'count', d, 1, 60)
+  t.levels = oneEach ? maxLevels(t) : Math.min(t.levels, maxLevels(t))
+}
 
 async function load(id) {
   studentId.value = id
@@ -175,9 +181,9 @@ onMounted(async () => {
           <div v-if="isVocab(t)" class="q-row steppers">
             <div class="stepper">
               <span>Characters this session</span>
-              <button @click="step(t, 'count', -1, 1, 60); t.levels = Math.min(t.levels, maxLevels(t))">−</button>
+              <button @click="stepCount(t, -1)">−</button>
               <b>{{ t.count }}</b>
-              <button @click="step(t, 'count', 1, 1, 60)">+</button>
+              <button @click="stepCount(t, 1)">+</button>
             </div>
           </div>
           <div v-if="isVocab(t)" class="q-row">
@@ -192,6 +198,8 @@ onMounted(async () => {
               <button @click="step(t, 'levels', -1, 1, maxLevels(t))">−</button>
               <b>{{ Math.min(t.levels, maxLevels(t)) }}</b>
               <button @click="step(t, 'levels', 1, 1, maxLevels(t))">+</button>
+              <button v-if="isVocab(t)" class="small one-each" :disabled="t.levels === maxLevels(t)"
+                      @click="t.levels = maxLevels(t)">1 per level</button>
             </div>
             <div class="stepper">
               <span>Minutes per level</span>
@@ -278,6 +286,8 @@ select, input { flex: 1; min-height: 44px; border-radius: 12px; border: 1px soli
 .stepper span { color: var(--text-3); font-size: 14px; font-weight: 700; flex: 1 }
 .stepper button { width: 44px; height: 44px; border-radius: 12px; border: 1px solid var(--border); background: var(--track); color: var(--text); font-size: 22px; font-weight: 800 }
 .stepper b { width: 28px; text-align: center; font-size: 18px }
+.stepper .one-each { width: auto; font-size: 14px; font-weight: 800; background: transparent }
+.stepper .one-each:disabled { opacity: .4 }
 .groups { display: flex; gap: 8px; flex-wrap: wrap }
 .groups span { background: var(--accent-deep); border: 2px solid var(--accent); border-radius: 10px; padding: 2px 10px; font-size: 22px }
 .add { min-height: 52px; border-radius: 16px; border: 2px dashed var(--border); background: transparent; color: var(--text-2); font-size: 16px; font-weight: 800 }

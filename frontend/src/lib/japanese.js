@@ -52,6 +52,16 @@ export function markSegments(text, items) {
   return out
 }
 
+// What tapping segment i says. A particle on its own sounds wrong (は is "wa" only as a particle,
+// へ is "e") and means little, so it is said with the word before it: みちは, not は.
+const PARTICLES = new Set(['は', 'へ', 'を', 'が', 'の', 'に', 'と', 'も', 'で', 'や', 'か', 'ね', 'よ', 'から', 'まで', 'より'])
+export function spokenAt(segs, i) {
+  const s = segs[i]
+  const prev = segs[i - 1]
+  if (!PARTICLES.has(s.t) || !prev || !/[\p{L}\p{N}]/u.test(prev.t)) return s.rt || s.t
+  return (prev.rt || prev.t) + s.t
+}
+
 export function speakJa(text, { onend, slower = false } = {}) {
   speakWith('ja', text, { lang: 'ja-JP', onend, slower })
 }

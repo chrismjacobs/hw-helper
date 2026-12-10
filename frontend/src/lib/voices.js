@@ -62,8 +62,74 @@ function pick(family, lang) {
   return (chosen && voices.find((v) => v.voiceURI === chosen)) || voicesFor(family, lang)[0] || null
 }
 
+// --- Recorded clips (ElevenLabs, made with `flask audio`) -------------------------------------------
+// Each set in the bundle carries audio: { clipKey: clip id }. A text with a clip plays the MP3 (cached
+// for offline by lib/offline.js); anything else, or a clip that fails to play, uses the iPad voice.
+
+// Lookup key for a spoken text, tidied. English single words are lower-case, so "The" at the start
+// of a sentence and "the" share one clip. (Same rule as clip_key in app/audio.py.)
+export function clipKey(lang, text) {
+  let t = (text || '').normalize('NFC').replace(/[’‘]/g, "'").replace(/\s+/g, ' ').trim()
+  if (lang === 'en' && !t.includes(' ')) t = t.toLowerCase()
+  return t
+}
+
+let clips = {} // family → { key: id }
+export function setClips(sets) {
+  clips = {}
+  for (const s of sets || []) Object.assign((clips[s.lang || 'zh'] ||= {}), s.audio || {})
+}
+export const clipUrl = (id) => `/api/audio/${id}.mp3`
+export function clipFor(family, text) {
+  const id = clips[family]?.[clipKey(family, text)]
+  return id ? clipUrl(id) : null
+}
+
+const CLIP_SPEEDS = { slow: 0.85, normal: 1 }
+let player = null // one <audio>, reused: iOS lets it play again once a tap has started it
+let endClip = null // finishes the clip now playing (calls its onend)
+
+function playClip(url, rate, onend, fallback) {
+  player ||= new Audio()
+  const p = player
+  let done = false
+  const finish = (ok) => {
+    if (done) return
+    done = true
+    if (endClip === stop) endClip = null
+    p.onended = p.onerror = null
+    if (ok) onend?.()
+    else fallback()
+  }
+  const stop = () => finish(true)
+  endClip = stop
+  p.onended = () => finish(true)
+  p.onerror = () => finish(false)
+  p.src = url
+  p.defaultPlaybackRate = p.playbackRate = rate // Safari resets playbackRate when a new src loads
+  p.preservesPitch = p.webkitPreservesPitch = true
+  p.play().catch((e) => { if (e.name !== 'AbortError') finish(false) })
+}
+
 // Speak `text`. `slower` is for single words (a little slower than the chosen speed).
 export function speakWith(family, text, { lang, slower = false, onend } = {}) {
+  stopClip()
+  const url = typeof window !== 'undefined' && window.Audio ? clipFor(family, text) : null
+  if (url) {
+    const base = CLIP_SPEEDS[deviceVoice(family).rate] || CLIP_SPEEDS.normal
+    if (canSpeak) window.speechSynthesis.cancel()
+    playClip(url, slower ? base * 0.9 : base, onend, () => speakTts(family, text, { lang, slower, onend }))
+    return
+  }
+  speakTts(family, text, { lang, slower, onend })
+}
+
+function stopClip() {
+  if (player && !player.paused) player.pause()
+  endClip?.()
+}
+
+function speakTts(family, text, { lang, slower = false, onend } = {}) {
   if (!canSpeak) { onend?.(); return }
   if (!voices.length) load()
   const u = new SpeechSynthesisUtterance(text)
@@ -78,5 +144,6 @@ export function speakWith(family, text, { lang, slower = false, onend } = {}) {
 }
 
 export function stopSpeaking() {
+  stopClip()
   if (canSpeak) window.speechSynthesis.cancel()
 }

@@ -93,6 +93,9 @@ class VocabSet(db.Model):
     # into the text as 漢字{よみ}.
     # Kept in the database only, never in the repo: textbook stories are the publisher's copyright.
     reading: Mapped[Optional[dict[str, Any]]] = mapped_column(JSONType)
+    # Recorded read-aloud clips (ElevenLabs), made by `flask audio`: {spoken text: clip id}, the MP3
+    # at /api/audio/<id>.mp3. Texts not listed use the device voice. See app/audio.py.
+    audio: Mapped[Optional[dict[str, str]]] = mapped_column(JSONType)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
 

@@ -8,8 +8,9 @@ import click
 from flask import Flask
 from werkzeug.security import generate_password_hash
 
+from . import audio
 from .config import ROOT
-from .content_io import clean_reading, create_set
+from .content_io import clean_reading, create_set, set_out
 from .extensions import db
 from .models import Adult, CharOverride, Deck, DeckAssignment, DeckSet, Group, Student, VocabSet
 from .security import hash_device_pin
@@ -149,3 +150,78 @@ def register_cli(app: Flask) -> None:
             click.echo(f"group '{group.name}' join code {group.join_code}")
             click.echo(f"student login link: /api/auth/student/{student.login_token}")
         db.session.commit()
+
+    @app.cli.group("audio")
+    def audio_group():
+        """Recorded read-aloud clips (ElevenLabs). Needs ELEVENLABS_API_KEY and a voice per language:
+        ELEVENLABS_VOICE_EN, ELEVENLABS_VOICE_ZH, ELEVENLABS_VOICE_JA (see `flask audio voices`)."""
+
+    @audio_group.command("voices")
+    def audio_voices():
+        """List the ElevenLabs voices on the account (id, name, labels)."""
+        for v in audio.list_voices():
+            labels = ", ".join(f"{k}={x}" for k, x in (v.get("labels") or {}).items())
+            click.echo(f"{v['voice_id']}  {v['name']}  [{v.get('category', '')}] {labels}")
+
+    @audio_group.command("make")
+    @click.argument("set_ids", nargs=-1, type=int)
+    @click.option("--all", "all_sets", is_flag=True, help="Every set (of LANG, if given).")
+    @click.option("--lang", type=click.Choice(["zh", "en", "ja"]), default=None)
+    @click.option("--voice", default=None, help="Voice id for this run (else ELEVENLABS_VOICE_<LANG>).")
+    @click.option("--kind", type=click.Choice(["word", "para"]), default=None,
+                  help="Only single words/phrases, or only whole paragraphs.")
+    @click.option("--dry-run", is_flag=True, help="Show what would be recorded and its size; call nothing.")
+    def audio_make(set_ids: tuple[int, ...], all_sets: bool, lang: str | None, voice: str | None,
+                   kind: str | None, dry_run: bool):
+        """Record the clips sets need (only texts not recorded yet with this voice)."""
+        q = VocabSet.query.order_by(VocabSet.id)
+        if lang:
+            q = q.filter(VocabSet.lang == lang)
+        if set_ids:
+            q = q.filter(VocabSet.id.in_(set_ids))
+        elif not all_sets:
+            for s in q.all():
+                click.echo(f"{s.id:>4}  {s.lang or 'zh'}  {s.title}  ({len(s.audio or {})} clips)")
+            click.echo("Give set ids, or --all.")
+            return
+        sets = q.all()
+        texts = audio.texts_for([set_out(s) for s in sets])
+        model = audio.model_name()
+        total_chars = made = 0
+        for s in sets:
+            slang = s.lang or "zh"
+            v = voice or audio.voice_for(slang)
+            if not v:
+                click.echo(f"skip  {s.title}: set ELEVENLABS_VOICE_{slang.upper()} or pass --voice")
+                continue
+            wanted = [t for t in texts.get(s.id, []) if not kind or t["kind"] == kind]
+            have = dict(s.audio or {})
+            todo = [t for t in wanted if have.get(t["text"]) != audio.clip_id(slang, t["text"], v, model)]
+            chars = sum(len(t["text"]) for t in todo)
+            click.echo(f"{s.title}: {len(wanted)} texts, {len(todo)} to record ({chars} characters)")
+            if dry_run:
+                for t in todo[:12]:
+                    click.echo(f"      {t['kind']:<4} {t['text'][:60]}")
+                if len(todo) > 12:
+                    click.echo(f"      … and {len(todo) - 12} more")
+                total_chars += chars
+                continue
+            for n, t in enumerate(todo, 1):
+                cid = audio.clip_id(slang, t["text"], v, model)
+                try:
+                    if not audio.clip_exists(cid):
+                        audio.store_clip(cid, audio.synthesize(t["text"], v, model))
+                        total_chars += len(t["text"])
+                        made += 1
+                except Exception as e:  # keep what was recorded so far; rerun picks up the rest
+                    click.echo(f"      failed on {t['text'][:40]!r}: {e}")
+                    break
+                have[t["text"]] = cid
+                if n % 10 == 0:
+                    click.echo(f"      {n}/{len(todo)}")
+            # Keep only texts the set still uses (edited stories drop their old clips).
+            keep = {t["text"] for t in texts.get(s.id, [])}
+            s.audio = {k: x for k, x in have.items() if k in keep}
+            db.session.commit()
+        click.echo(f"Would record {total_chars} characters." if dry_run
+                   else f"Recorded {made} new clips ({total_chars} characters).")

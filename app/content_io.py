@@ -33,6 +33,7 @@ def set_out(s: VocabSet, full: bool = True) -> dict:
     if full:
         d["items"] = [item_out(i) for i in s.items]
         d["reading"] = s.reading or None
+        d["audio"] = s.audio or {}
     else:
         d["chars"] = {"en": ", ", "ja": "、"}.get(s.lang, "").join(i.char for i in s.items)
     return d

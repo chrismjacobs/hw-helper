@@ -7,7 +7,7 @@ import WordBoard from '../../components/WordBoard.vue'
 import StarBar from '../../components/StarBar.vue'
 import { offline, bestFor, bestOf, recordAttempt } from '../../lib/offline.js'
 import { canSpeak, stopSpeaking } from '../../lib/voices.js'
-import { TW, hasKanji, kanaText, markSegments, readingChoices, rubySegments, shuffle, speakJa } from '../../lib/japanese.js'
+import { TW, hasKanji, kanaText, markSegments, readingChoices, rubySegments, shuffle, speakJa, spokenAt } from '../../lib/japanese.js'
 import { starsFor } from '../../lib/util.js'
 import * as snd from '../../lib/sound.js'
 
@@ -44,10 +44,10 @@ const paras = computed(() => (set.value?.reading?.paragraphs || []).map((p, n) =
 const titleSegs = computed(() => rubySegments(set.value?.reading?.title || ''))
 let reading = 0
 
-function hear(seg) {
-  if (!seg.t.trim()) return
-  stopSpeaking()
-  speakJa(seg.rt || seg.t, { slower: true })
+function hear(segs, i) {
+  if (!/[\p{L}\p{N}]/u.test(segs[i].t)) return // spaces and punctuation
+  stopReading() // not just stopSpeaking: a paragraph being read would carry on to the next one
+  speakJa(spokenAt(segs, i), { slower: true })
 }
 function readPara(n, chain = false) {
   const r = ++reading
@@ -249,7 +249,7 @@ onBeforeUnmount(stopReading)
         <h2 class="stitle"><span v-for="(s, i) in titleSegs" :key="i"><ruby v-if="s.rt !== undefined">{{ s.t }}<rt>{{ s.rt }}</rt></ruby><template v-else>{{ s.t }}</template></span></h2>
         <p v-for="p in paras" :key="p.n" class="para" :class="{ active: active === p.n }">
           <button class="num" :aria-label="`Read paragraph ${p.n + 1}`" @click="readPara(p.n)">{{ p.n + 1 }}</button>
-          <span v-for="(s, i) in p.segs" :key="i" class="seg" :class="{ word: s.item }" @click="hear(s)"><ruby v-if="s.rt !== undefined">{{ s.t }}<rt>{{ s.rt }}</rt></ruby><template v-else>{{ s.t }}</template></span>
+          <span v-for="(s, i) in p.segs" :key="i" class="seg" :class="{ word: s.item }" @click="hear(p.segs, i)"><ruby v-if="s.rt !== undefined">{{ s.t }}<rt>{{ s.rt }}</rt></ruby><template v-else>{{ s.t }}</template></span>
         </p>
       </div>
     </main>

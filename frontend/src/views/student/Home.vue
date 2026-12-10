@@ -96,6 +96,7 @@ onMounted(async () => {
       <div class="row">
         <span v-if="offline.syncing" class="badge">Syncing…</span>
         <span v-else-if="ready" class="badge ok">Ready offline ✓</span>
+        <span v-else-if="offline.audioMissing && offline.online" class="badge">Saving sounds… {{ offline.audioMissing }}</span>
         <button v-if="!ready || offline.pending" class="pill" :disabled="!offline.online || offline.syncing" @click="download">
           ⬇ Download for offline
         </button>

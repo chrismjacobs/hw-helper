@@ -187,3 +187,22 @@ Newest last. See CLAUDE.md for the original brief.
   よむ Read (pick the reading of each kanji from 3; 3 stars first try, 2 after one miss, else 1;
   attempt mode `read`). Home counts write + read stars. No story exercises (order/fill) yet.
 - Voice picker has a 日本語 row (Kyoko / Otoya ranked first). Slides stay 生字-only.
+
+## 2026-12-10 — Recorded read-aloud (ElevenLabs)
+
+- The iPad voices were too poor for Japanese and English, so read-aloud texts are recorded ahead of
+  time with ElevenLabs (`eleven_multilingual_v2`, MP3 64 kbps). Generated from Claude Code with
+  `flask audio make <set ids>|--all` (no admin screen: scans and other admin extras are unused).
+- **Which texts:** exactly what the screens pass to `speakWith()`, listed by `clipTexts()` in
+  `frontend/src/lib/clips.js`; the CLI runs it through `scripts/audio_texts.mjs` so there is one
+  source of truth. zh: story paragraphs. en: spelling words, paragraphs, every story word. ja: kana
+  readings, paragraphs (in kana), every tappable phrase.
+- **Storage:** clip id = hash(lang, voice, model, text), so unchanged text is never paid for twice
+  and files never change. MP3s in the private S3 bucket under `audio/` (stories are copyrighted),
+  served by `GET /api/audio/<id>.mp3` (public, immutable, byte ranges for Safari). `sets.audio` maps
+  spoken text → clip id and travels in the bundle.
+- **Device:** a text with a clip plays the MP3 (one reused `<audio>` element, for iOS); a missing
+  or failing clip falls back to the device voice. Sync saves all clips to the `audio-clips` cache
+  (the service worker serves it with range support); "Ready offline ✓" waits for them.
+- Voices per language from `ELEVENLABS_VOICE_EN/_ZH/_JA` (local `.env` only, with
+  `ELEVENLABS_API_KEY`; Render never calls ElevenLabs).

@@ -35,6 +35,17 @@ export default defineConfig({
         cleanupOutdatedCaches: true,
         runtimeCaching: [
           {
+            // Recorded read-aloud clips, saved ahead of time by lib/offline.js (cacheAudio). Safari asks
+            // for audio in byte ranges, so cached clips must be served as ranges.
+            urlPattern: ({ url }) => url.pathname.startsWith('/api/audio/'),
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'audio-clips',
+              rangeRequests: true,
+              cacheableResponse: { statuses: [200] },
+            },
+          },
+          {
             urlPattern: ({ url }) => url.origin === 'https://fonts.googleapis.com',
             handler: 'StaleWhileRevalidate',
             options: { cacheName: 'google-fonts-css' },

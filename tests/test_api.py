@@ -1,6 +1,7 @@
 """End-to-end API tests against an in-memory SQLite database (run: python -m pytest)."""
 import json
 import os
+import shutil
 import uuid
 
 os.environ["DATABASE_URL"] = "sqlite://"  # before the app (and .env) is loaded
@@ -253,6 +254,52 @@ def test_japanese_set(app, adult, tmp_path):
     prog = adult.get(f"/api/progress?student_id={st['id']}").json
     assert next(x for x in prog["entries"] if x["label"] == "王")["zhuyin"] == "おう"
     assert prog["readings"] == []
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="needs node (scripts/audio_texts.mjs)")
+def test_audio_clips(app, adult, tmp_path, monkeypatch):
+    """`flask audio make`: records each spoken text once, maps it in sets.audio, serves it in ranges."""
+    from app import audio
+    ja = adult.post("/api/sets", json={
+        "lang": "ja", "title": "王さま", "items": [{"char": "王", "zhuyin": "おう"}, {"char": "はだし"}],
+        "reading": {"paragraphs": [{"text": "はだしの 王{おう}さまが いました。"}]}}).json["set"]
+    en = adult.post("/api/sets", json={
+        "lang": "en", "title": "King", "items": [{"char": "king"}],
+        "reading": {"paragraphs": [{"text": "The king’s feet. The King!"}]}}).json["set"]
+    zh = adult.post("/api/sets", json={"title": "生字", "items": [{"char": "王", "zhuyin": "ㄨㄤˊ"}]}).json["set"]
+    app.config["S3_BUCKET"] = None
+    monkeypatch.setattr(audio, "_local_dir", lambda: tmp_path)
+    for lang in ("EN", "JA", "ZH"):
+        monkeypatch.setenv(f"ELEVENLABS_VOICE_{lang}", "v1")
+    calls = []
+    monkeypatch.setattr(audio, "synthesize", lambda text, voice, model: calls.append(text) or b"ID3" + text.encode())
+
+    run = app.test_cli_runner()
+    r = run.invoke(args=["audio", "make", "--all"])
+    assert r.exit_code == 0, r.output
+    with app.app_context():
+        from app.models import VocabSet
+        got = {s.id: s.audio for s in db.session.scalars(db.select(VocabSet))}
+    # Japanese: kana readings, the paragraph in kana, each tappable phrase (not punctuation); a
+    # particle is said with the word before it (はだしの, never の alone).
+    assert set(got[ja["id"]]) == {"おう", "はだし", "はだしの おうさまが いました。", "はだしの", "さまが", "いました"}
+    # English: the word, the paragraph, each story word once, lower-case.
+    assert set(got[en["id"]]) == {"king", "The king's feet. The King!", "the", "king's", "feet"}
+    assert got[zh["id"]] == {}  # no story: nothing to record
+    assert len(calls) == len(set(calls)) == len(got[ja["id"]]) + len(got[en["id"]])
+
+    # A second run records nothing new.
+    calls.clear()
+    assert run.invoke(args=["audio", "make", "--all"]).exit_code == 0 and calls == []
+
+    cid = got[en["id"]]["king"]
+    c = app.test_client()
+    resp = c.get(f"/api/audio/{cid}.mp3")
+    assert resp.status_code == 200 and resp.data == b"ID3king" and "immutable" in resp.headers["Cache-Control"]
+    part = c.get(f"/api/audio/{cid}.mp3", headers={"Range": "bytes=0-2"})
+    assert part.status_code == 206 and part.data == b"ID3"
+    assert c.get("/api/audio/nothere.mp3").status_code == 404
+    assert adult.get(f"/api/sets/{en['id']}").json["set"]["audio"]["king"] == cid
 
 
 def test_seed_set_l9():

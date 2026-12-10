@@ -5,7 +5,9 @@ services:
     runtime: python
     plan: free # free instances sleep when idle; the offline-first PWA hides that from the child
     buildCommand: pip install -r requirements.txt && python scripts/build_strokes_ja.py && cd frontend && npm ci && npm run build
-    startCommand: flask db upgrade && gunicorn wsgi:app --workers 2 --threads 4 --timeout 120
+    # Exactly one worker: Homework Quest's Socket.IO has no message queue. Threads serve the requests
+    # and the open live connections. (Render applies the start command set in its dashboard; see README.)
+    startCommand: flask db upgrade && gunicorn wsgi:app --workers 1 --threads 50 --timeout 120
     healthCheckPath: /api/me
     envVars:
       - key: PYTHON_VERSION
@@ -34,3 +36,5 @@ services:
         sync: false
       - key: INVITE_CODE # optional: lets other parents/teachers self-register
         sync: false
+      - key: APP_TZ # Homework Quest: the day a session belongs to
+        value: Asia/Taipei

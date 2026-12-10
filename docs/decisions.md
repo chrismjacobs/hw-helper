@@ -216,3 +216,33 @@ Newest last. See CLAUDE.md for the original brief.
   and median together about its start (stays joined to the stroke it starts from) and saves the
   result as `char_overrides.data`, which the bundle and `/api/strokes` already prefer.
   `flask strokes reset CHAR` goes back to the standard data. 腳: 3:-30, 4:+30.
+
+## 2026-12-10 — Homework Quest (focus display) built into this app
+
+- Spec: `focusMode.MD`. Built as a separate module in the same service, not a second app: it shares
+  login, student profiles, the database and deploy, and vocabulary tasks read the student's 生字 sets.
+  Server code in `app/quest/`, tables prefixed `quest_`, screens at `/quest` (remote), `/quest/setup`
+  and `/quest/display/<token>`.
+- **Vocabulary levels are groups of characters** (owner's choice): a "Chinese vocab" task takes a 生字
+  set and splits its characters into 1–4 balanced groups in order (10 → 3, 3, 2, 2). The display shows
+  each group inside its level block, so the child sees which characters finish the level. This relaxes
+  the spec's "only the task title as words" rule. Minutes per level still set the fill rate; a level
+  completes only when the parent taps Level done (the fill stops at 90% by itself).
+- A quest belongs to a **student**, not a household: buddy, settings and display link are per student
+  (`quest_profiles`). Remote and setup use the existing adult login (no pairing codes or extra PIN).
+  The display link's long random token is its only credential, like the QR login; "New link" revokes it.
+- **Snapshots carry values at `server_now_ms`** (fog, earned, stats) plus the rates, instead of values
+  "at mode start": replay computes everything up to now, and clients extrapolate from that moment with
+  the same `advance()`. `tests/quest_vectors.json` runs in pytest and in `npm test` (node:test, so no
+  vitest dependency).
+- Parent actions go through `POST /api/quest/students/<id>/actions`; Socket.IO only pushes snapshots
+  (simpler auth and tests, same latency). The display's heartbeat is an ordinary HTTP request every
+  15 s, which also keeps a free Render instance awake during homework.
+- **One gunicorn worker** (`--workers 1 --threads 50`), because Socket.IO runs without a message queue.
+  Free Render plan for now; the cost is about a minute's wake-up at the start of a session after
+  15 idle minutes.
+- English-only wording, all in `frontend/src/quest/strings.js`. The display is designed at 915×412 and
+  scaled to fit any screen (first used on a computer monitor). Nunito comes from Google Fonts like the
+  app's other fonts (cached by the service worker), not self-hosted.
+- Not built yet (spec M3–M4): ready check, breaks, editing task templates and mechanic settings,
+  end-of-session summary and trends.

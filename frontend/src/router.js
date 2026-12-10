@@ -27,6 +27,10 @@ const routes = [
   { path: '/admin/decks', name: 'decks', component: () => import('./views/admin/Decks.vue'), meta: { adult: true } },
   { path: '/admin/decks/:id/slides', name: 'slides', component: () => import('./views/admin/Slides.vue'), meta: { adult: true }, props: true },
   { path: '/admin/strokes', name: 'strokes', component: () => import('./views/admin/Strokes.vue'), meta: { adult: true } },
+  // Homework Quest: parent remote + setup (adult login), and the desk display (its link is the key).
+  { path: '/quest', name: 'quest', component: () => import('./views/quest/Remote.vue'), meta: { adult: true } },
+  { path: '/quest/setup', name: 'quest-setup', component: () => import('./views/quest/Setup.vue'), meta: { adult: true } },
+  { path: '/quest/display/:token', name: 'quest-display', component: () => import('./views/quest/Display.vue'), props: true },
   { path: '/:pathMatch(.*)*', redirect: '/' },
 ]
 

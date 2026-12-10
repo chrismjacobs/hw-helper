@@ -1,0 +1,63 @@
+{
+  "_about": "Shared by tests/test_quest.py (Python replay) and frontend/src/quest/extrapolate.test.js (JS extrapolation). Each vector: replay(events) at t1 must give snapshot_t1; extrapolating snapshot_t1 to t2 (JS) and replaying to t2 (Python) must both give expect_t2. Times in ms.",
+  "settings": {"fog_in_per_s": 0.01, "fog_out_per_s": 0.03, "drain_strength": 0.6, "fill_cap": 0.9},
+  "vectors": [
+    {
+      "name": "drift then recover, clears 3x faster",
+      "tasks": [{"id": 1, "levels": 2, "minutes_per_level": 1}],
+      "events": [
+        {"id": 1, "ts_ms": 0, "type": "session_started", "payload": {}, "source": "remote"},
+        {"id": 2, "ts_ms": 10000, "type": "mode_set", "payload": {"to": "off"}, "source": "remote"},
+        {"id": 3, "ts_ms": 40000, "type": "mode_set", "payload": {"to": "on"}, "source": "remote"}
+      ],
+      "t1": 45000,
+      "snapshot_t1": {"mode": "on", "fog": 0.15, "earned": 0.25, "focus_s": 15, "drift_s": 30,
+                      "rates": {"fog_in": 0.01, "fog_out": 0.03, "fill_per_s": 0.016666666666666666, "fill_cap": 0.9, "drain": 0.6}},
+      "t2": 70000,
+      "expect_t2": {"fog": 0, "earned": 0.6666666666666666, "shown": 0.6666666666666666, "focus_s": 40, "drift_s": 30}
+    },
+    {
+      "name": "fill stops at the cap; fog clamps at 1 and drains the shown fill",
+      "tasks": [{"id": 1, "levels": 2, "minutes_per_level": 1}],
+      "events": [
+        {"id": 1, "ts_ms": 0, "type": "session_started", "payload": {}, "source": "remote"},
+        {"id": 2, "ts_ms": 100000, "type": "mode_set", "payload": {"to": "off"}, "source": "remote"}
+      ],
+      "t1": 110000,
+      "snapshot_t1": {"mode": "off", "fog": 0.1, "earned": 0.9, "focus_s": 100, "drift_s": 10,
+                      "rates": {"fog_in": 0.01, "fog_out": 0.03, "fill_per_s": 0.016666666666666666, "fill_cap": 0.9, "drain": 0.6}},
+      "t2": 250000,
+      "expect_t2": {"fog": 1, "earned": 0.9, "shown": 0.36, "focus_s": 100, "drift_s": 150}
+    },
+    {
+      "name": "undo of a task-finishing level_done restores the level and its fill",
+      "tasks": [{"id": 1, "levels": 2, "minutes_per_level": 1}, {"id": 2, "levels": 1, "minutes_per_level": 2}],
+      "events": [
+        {"id": 1, "ts_ms": 0, "type": "session_started", "payload": {}, "source": "remote"},
+        {"id": 2, "ts_ms": 30000, "type": "level_done", "payload": {"session_task_id": 1}, "source": "remote"},
+        {"id": 3, "ts_ms": 60000, "type": "level_done", "payload": {"session_task_id": 1}, "source": "remote"},
+        {"id": 4, "ts_ms": 70000, "type": "undo", "payload": {"target_event_id": 3}, "source": "remote"}
+      ],
+      "t1": 80000,
+      "snapshot_t1": {"mode": "on", "fog": 0, "earned": 0.8333333333333334, "focus_s": 80, "drift_s": 0,
+                      "current_task_id": 1, "levels_done": {"1": 1, "2": 0},
+                      "rates": {"fog_in": 0.01, "fog_out": 0.03, "fill_per_s": 0.016666666666666666, "fill_cap": 0.9, "drain": 0.6}},
+      "t2": 100000,
+      "expect_t2": {"fog": 0, "earned": 0.9, "shown": 0.9, "focus_s": 100, "drift_s": 0}
+    },
+    {
+      "name": "finishing a task moves on and uses the next task's rate",
+      "tasks": [{"id": 1, "levels": 1, "minutes_per_level": 1}, {"id": 2, "levels": 2, "minutes_per_level": 2}],
+      "events": [
+        {"id": 1, "ts_ms": 0, "type": "session_started", "payload": {}, "source": "remote"},
+        {"id": 2, "ts_ms": 30000, "type": "level_done", "payload": {"session_task_id": 1}, "source": "remote"}
+      ],
+      "t1": 60000,
+      "snapshot_t1": {"mode": "on", "fog": 0, "earned": 0.25, "focus_s": 60, "drift_s": 0,
+                      "current_task_id": 2, "levels_done": {"1": 1, "2": 0},
+                      "rates": {"fog_in": 0.01, "fog_out": 0.03, "fill_per_s": 0.008333333333333333, "fill_cap": 0.9, "drain": 0.6}},
+      "t2": 90000,
+      "expect_t2": {"fog": 0, "earned": 0.5, "shown": 0.5, "focus_s": 90, "drift_s": 0}
+    }
+  ]
+}

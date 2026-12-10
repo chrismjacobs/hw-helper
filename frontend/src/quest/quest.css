@@ -1,0 +1,19 @@
+/* Homework Quest design tokens (focusMode.MD §9 / A.1), scoped under .quest-root so they never
+   touch the writing app's own palette. */
+.quest-root {
+  --bg-display: #0A0E14;  --panel: #111823;
+  --bg-remote: #0F141B;   --card: #18202B;
+  --border: #2E3B4D;      --track: #1A2330;  --track-2: #232D3B;
+  --text: #E8EEF5;        --text-2: #C9D4E2; --text-3: #9AA7B8; --text-4: #6F7E92;
+  --accent: #4DA3FF;      --accent-deep: #13263D; --accent-ink: #06233F;
+  --drift: #F5A524;       --drift-ink: #2B1E00;   --drift-soft: #F5C26B;
+  --gold: #F5C451;        --gold-ink: #2B1E00;
+  --break: #8C7FE0;       --break-deep: #2A2450;  --break-soft: #D8D2FF;
+  --live: #3CC6B0;        --toggle-on: #1F4F86;
+  --font: 'Nunito', system-ui, sans-serif;
+  --t-drain: 3s;          --t-recover: 1.5s;
+  font-family: var(--font); color: var(--text);
+  position: fixed; inset: 0; overflow: auto;
+}
+.quest-root button { font-family: var(--font); cursor: pointer }
+.quest-root .zh { font-family: "LXGW WenKai TC", "PingFang TC", "Noto Sans TC", serif }

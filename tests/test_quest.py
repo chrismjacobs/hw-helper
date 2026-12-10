@@ -1,0 +1,144 @@
+"""Homework Quest: replay vectors (shared with the JS tests), API flow and Socket.IO push."""
+import json
+from pathlib import Path
+
+import pytest
+
+from app.extensions import socketio
+from app.quest import replay
+from app.quest.api import split_levels
+
+from test_api import adult, app, seed_sets  # noqa: F401  (fixtures)
+
+VECTORS = json.loads((Path(__file__).parent / "quest_vectors.json").read_text(encoding="utf-8"))
+
+
+@pytest.mark.parametrize("vec", VECTORS["vectors"], ids=lambda v: v["name"])
+def test_replay_vectors(vec):
+    settings = VECTORS["settings"]
+    s1 = replay.replay(vec["events"], vec["tasks"], settings, vec["t1"])
+    exp1 = vec["snapshot_t1"]
+    assert s1["mode"] == exp1["mode"]
+    for k in ("fog", "earned"):
+        assert s1[k] == pytest.approx(exp1[k]), k
+    for k in ("focus_s", "drift_s"):
+        assert s1["stats"][k] == pytest.approx(exp1[k]), k
+    assert s1["rates"] == pytest.approx(exp1["rates"])
+    if "current_task_id" in exp1:
+        assert s1["current_task_id"] == exp1["current_task_id"]
+        assert {str(t["id"]): t["levels_done"] for t in s1["tasks"]} == exp1["levels_done"]
+
+    s2 = replay.replay(vec["events"], vec["tasks"], settings, vec["t2"])
+    exp2 = vec["expect_t2"]
+    for k in ("fog", "earned", "shown"):
+        assert s2[k] == pytest.approx(exp2[k]), k
+    for k in ("focus_s", "drift_s"):
+        assert s2["stats"][k] == pytest.approx(exp2[k]), k
+
+
+def test_fill_never_passes_cap_and_done_levels_never_drain():
+    tasks = [{"id": 1, "levels": 3, "minutes_per_level": 1}]
+    ev = [{"id": 1, "ts_ms": 0, "type": "session_started", "payload": {}, "source": "remote"},
+          {"id": 2, "ts_ms": 10_000, "type": "level_done", "payload": {}, "source": "remote"},
+          {"id": 3, "ts_ms": 20_000, "type": "mode_set", "payload": {"to": "off"}, "source": "remote"}]
+    s = replay.replay(ev, tasks, {}, 10_000_000)
+    assert s["fog"] == 1 and s["earned"] == pytest.approx(10 / 60)
+    assert s["tasks"][0]["levels_done"] == 1  # the finished level is still finished under full fog
+    s = replay.replay(ev[:2], tasks, {}, 10_000_000)
+    assert s["earned"] == pytest.approx(0.9)
+
+
+def test_undo_walks_backwards():
+    tasks = [{"id": 1, "levels": 1, "minutes_per_level": 5}]
+    ev = [{"id": 1, "ts_ms": 0, "type": "session_started", "payload": {}, "source": "remote"},
+          {"id": 2, "ts_ms": 1, "type": "mode_set", "payload": {"to": "off"}, "source": "remote"},
+          {"id": 3, "ts_ms": 2, "type": "mode_set", "payload": {"to": "on"}, "source": "remote"}]
+    assert replay.undo_target(ev) == 3
+    ev.append({"id": 4, "ts_ms": 3, "type": "undo", "payload": {"target_event_id": 3}, "source": "remote"})
+    assert replay.undo_target(ev) == 2
+    assert replay.replay(ev, tasks, {}, 5)["mode"] == "off"
+
+
+def test_split_levels():
+    assert [len(g) for g in split_levels(list("abcdefghij"), 4)] == [3, 3, 2, 2]
+    assert split_levels(list("ab"), 4) == [["a"], ["b"]]
+
+
+def _student(adult):
+    g = adult.post("/api/groups", json={"name": "家"}).json["group"]
+    return adult.post(f"/api/groups/{g['id']}/students", json={"nickname": "小寶"}).json["student"]
+
+
+def test_quest_flow(app, adult):
+    set_ids = seed_sets(adult)
+    st = _student(adult)
+    d = adult.get(f"/api/quest/students/{st['id']}").json
+    assert d["snapshot"]["status"] == "idle" and d["profile"]["buddy"]["name"] == "Pip"
+    tpl = {t["name"]: t for t in d["templates"]}
+    vocab_set = next(s for s in d["sets"] if s["id"] == set_ids[0])
+
+    # The display link works without a login; a wrong token doesn't.
+    kiosk = app.test_client()
+    path = d["profile"]["display_path"].replace("/quest/display/", "/api/quest/display/")
+    assert kiosk.get(path).json["snapshot"]["status"] == "idle"
+    assert kiosk.get("/api/quest/display/nope").status_code == 404
+
+    r = adult.post(f"/api/quest/students/{st['id']}/sessions", json={"tasks": [
+        {"template_id": tpl["Chinese vocab"]["id"], "levels": 4, "minutes_per_level": 8, "set_id": vocab_set["id"]},
+        {"template_id": tpl["Math worksheet"]["id"], "levels": 2, "minutes_per_level": 12},
+    ]})
+    assert r.status_code == 201, r.json
+    snap = r.json["snapshot"]
+    assert snap["status"] == "setup"
+    chars = snap["tasks"][0]["level_chars"]
+    assert len(chars) == 4 and sum(chars, []) == vocab_set["chars"]
+
+    act = lambda t, p=None: adult.post(f"/api/quest/students/{st['id']}/actions", json={"type": t, "payload": p or {}})  # noqa: E731
+    assert act("mode_set", {"to": "off"}).status_code == 409  # not started yet
+    assert act("session_started").json["snapshot"]["mode"] == "on"
+    assert act("mode_set", {"to": "off"}).json["snapshot"]["mode"] == "off"
+    s = act("level_done").json["snapshot"]
+    assert s["tasks"][0]["levels_done"] == 1 and s["celebrate"]["kind"] == "level"
+    s = act("undo").json["snapshot"]
+    assert s["tasks"][0]["levels_done"] == 0
+    s = act("undo").json["snapshot"]
+    assert s["mode"] == "on"
+    assert act("task_skipped").json["snapshot"]["current_task_id"] == snap["tasks"][1]["id"]
+    assert act("session_ended").json["snapshot"]["status"] == "idle"  # nothing running any more
+
+    # Another adult can't see or drive this student.
+    other = app.test_client()
+    other.post("/api/auth/register", json={"invite_code": "letmein", "email": "x@example.com", "password": "password123"})
+    assert other.get(f"/api/quest/students/{st['id']}").status_code == 404
+
+
+def test_vocab_task_needs_a_set(app, adult):
+    st = _student(adult)
+    tpl = next(t for t in adult.get(f"/api/quest/students/{st['id']}").json["templates"] if t["kind"] == "vocab")
+    r = adult.post(f"/api/quest/students/{st['id']}/sessions",
+                   json={"tasks": [{"template_id": tpl["id"], "levels": 2, "minutes_per_level": 5}]})
+    assert r.status_code == 400
+
+
+def test_socket_push(app, adult):
+    st = _student(adult)
+    d = adult.get(f"/api/quest/students/{st['id']}").json
+    token = d["profile"]["display_path"].rsplit("/", 1)[1]
+    tpl = d["templates"][0]
+
+    display = socketio.test_client(app, auth={"display_token": token})
+    remote = socketio.test_client(app, flask_test_client=adult, auth={"student_id": st["id"]})
+    stranger = socketio.test_client(app, auth={"student_id": st["id"]})
+    assert display.is_connected() and remote.is_connected() and not stranger.is_connected()
+    assert display.get_received()[-1]["name"] == "snapshot"
+    remote.get_received()
+
+    adult.post(f"/api/quest/students/{st['id']}/sessions",
+               json={"tasks": [{"template_id": tpl["id"], "levels": 2, "minutes_per_level": 5}]})
+    adult.post(f"/api/quest/students/{st['id']}/actions", json={"type": "session_started"})
+    got_d = [m["args"][0] for m in display.get_received() if m["name"] == "snapshot"]
+    got_r = [m["args"][0] for m in remote.get_received() if m["name"] == "snapshot"]
+    assert got_d[-1]["mode"] == "on" and got_r[-1]["mode"] == "on"
+    assert got_d[-1]["tasks"] == got_r[-1]["tasks"]
+    display.disconnect()
+    remote.disconnect()

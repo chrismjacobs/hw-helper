@@ -9,3 +9,5 @@ pypinyin>=0.53
 boto3>=1.35
 anthropic>=0.70
 openai>=1.50
+Flask-SocketIO>=5.4,<6
+simple-websocket>=1.0

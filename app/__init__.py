@@ -7,7 +7,7 @@ from flask import Flask, abort, jsonify, request, send_from_directory
 from werkzeug.exceptions import HTTPException
 
 from .config import Config
-from .extensions import db, migrate
+from .extensions import db, migrate, socketio
 
 
 def create_app(config_object: type[Config] | None = None) -> Flask:
@@ -19,12 +19,16 @@ def create_app(config_object: type[Config] | None = None) -> Flask:
 
     db.init_app(app)
     migrate.init_app(app, db, compare_type=True)
+    # Same-origin only, unless SOCKETIO_CORS_ORIGINS lists others (the Vite dev server).
+    socketio.init_app(app, async_mode="threading", cors_allowed_origins=app.config["SOCKETIO_CORS_ORIGINS"])
 
     from . import models  # noqa: F401  (register models for Alembic)
     from .api import register_blueprints
     from .cli import register_cli
+    from .quest import init_quest
 
     register_blueprints(app)
+    init_quest(app)
     register_cli(app)
 
     @app.errorhandler(HTTPException)
@@ -44,7 +48,7 @@ def _register_frontend(app: Flask) -> None:
     @app.get("/", defaults={"path": ""})
     @app.get("/<path:path>")
     def frontend(path: str):
-        if path.startswith("api/"):
+        if path.startswith(("api/", "socket.io")):
             abort(404)
         if not (dist / "index.html").is_file():
             return ("Frontend not built. Run `npm run build` in frontend/ "

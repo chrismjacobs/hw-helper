@@ -43,4 +43,7 @@ class Config:
     ANTHROPIC_MODEL = os.environ.get("ANTHROPIC_MODEL", "claude-opus-5-5")
     # Meaning fallback for words not in CC-CEDICT (only used when OPENAI_API_KEY is set).
     OPENAI_MODEL = os.environ.get("OPENAI_MODEL", "gpt-4o-mini")
-    INVITE_CODE = os.environ.get("INVITE_CODE")  # adult self-registration only when set
+    INVITE_CODE = os.environ.get("INVITE_CODE")
+    APP_TZ = os.environ.get("APP_TZ", "Asia/Taipei")  # Homework Quest: which day a session belongs to
+    SOCKETIO_CORS_ORIGINS = [o.strip() for o in os.environ.get("SOCKETIO_CORS_ORIGINS", "").split(",")
+                             if o.strip()] or None  # adult self-registration only when set

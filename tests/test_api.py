@@ -123,6 +123,12 @@ def test_full_flow(app, adult):
     r = kid.put("/api/student/settings", json={"parent_pin": "2468", "settings": {"word_strictness": "loose"}})
     assert r.json["settings"]["word_strictness"] == "word"  # invalid value ignored
 
+    # The set list gives the other characters of the 詞語 too (the strokes page shows them).
+    listed = next(x for x in adult.get("/api/sets").json["sets"] if x["id"] == s["id"])
+    main = set(listed["chars"])
+    word_chars = {c for i in s["items"] for w in i["words"] for c in w["word"]} - main
+    assert listed["word_chars"] and set(listed["word_chars"]) == word_chars
+
     # Redrawn strokes (the stroke editor): saved as an override, served first, standard still reachable.
     std = adult.get("/api/strokes/國?standard=1").json
     drawn = {"strokes": std["strokes"][:-1] + ["M 100 100 L 200 100 L 200 140 Z"],

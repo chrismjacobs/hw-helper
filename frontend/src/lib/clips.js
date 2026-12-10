@@ -15,6 +15,7 @@ export function clipTexts(set) {
   const out = []
   const add = (text, kind) => { if (text && SPEAKABLE.test(text)) out.push({ text, kind }) }
   if (lang === 'zh') {
+    items.forEach((it) => it.words?.forEach((w) => add(w.word, 'word'))) // 詞語: 聽音寫詞語 and 🔊
     paras.forEach((p) => add(p.text, 'para')) // 課文: 讀給我聽, paragraph by paragraph
   } else if (lang === 'en') {
     items.forEach((it) => add(it.char, 'word')) // spelling words

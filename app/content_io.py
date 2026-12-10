@@ -36,6 +36,16 @@ def set_out(s: VocabSet, full: bool = True) -> dict:
         d["audio"] = s.audio or {}
     else:
         d["chars"] = {"en": ", ", "ja": "、"}.get(s.lang, "").join(i.char for i in s.items)
+        if (s.lang or "zh") == "zh":
+            # The other characters in the 詞語 (written in word mode too), in order, once each.
+            main = {i.char for i in s.items}
+            seen: dict[str, None] = {}
+            for i in s.items:
+                for w in i.words:
+                    for c in w.word:
+                        if is_hanzi(c) and c not in main:
+                            seen.setdefault(c)
+            d["word_chars"] = "".join(seen)
     return d
 
 

@@ -264,6 +264,11 @@ Newest last. See CLAUDE.md for the original brief.
   the whole word (kept characters count with their earlier slips). `word`: the whole word again, in
   one go. Only in the 生字 practice screen for now.
 
+- **詞語 are read aloud** like the English spelling words: `clipTexts` now lists each Chinese
+  set's words (kind `word`), so `flask audio make --all --lang zh --kind word` records them. In
+  詞語 mode, 寫 says the word when it starts (聽音寫詞語; not again when only the slips are redone),
+  and 🔊 buttons replay it (also beside each word in 單字 mode). No clip → the iPad's Taiwan voice.
+
 - **Stroke editor** (Stroke notes → ✏️ Redraw strokes): redraw a stroke with the Pencil, add,
   delete and reorder strokes, preview (animate / try writing), save as `char_overrides.data`.
   A drawn line is smoothed and simplified into the median; the outline is round blobs plus bands

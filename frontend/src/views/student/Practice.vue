@@ -1,6 +1,6 @@
 <script setup>
 // 看 Watch · 描 Trace · 寫 Write for one set, in character mode or word mode (ported from prototype/index.html).
-import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import WordBoard from '../../components/WordBoard.vue'
 import ModeSteps from '../../components/ModeSteps.vue'
@@ -9,6 +9,11 @@ import Zhuyin from '../../components/Zhuyin.vue'
 import { offline, bestFor, recordAttempt } from '../../lib/offline.js'
 import { starsFor } from '../../lib/util.js'
 import * as snd from '../../lib/sound.js'
+import { speakWith, stopSpeaking } from '../../lib/voices.js'
+
+// Say a 詞語 (recorded clip if there is one, else the iPad's Taiwan voice), a little slower.
+function sayWord(text) { if (text) speakWith('zh', text, { lang: 'zh-TW', slower: true }) }
+onBeforeUnmount(stopSpeaking)
 
 const props = defineProps({ setId: { type: String, required: true } })
 const router = useRouter()
@@ -125,6 +130,8 @@ async function setMode(m, again = false) {
     return
   }
   const memory = m === 'write'
+  // 聽音寫詞語: hear the word when writing it from memory (not again when only the slips are redone).
+  if (memory && view.value === 'word' && !keep.length) sayWord(word.value?.word)
   say(keep.length ? 'Your good characters stay. Just write the others again. 寫得好的字留著，再寫其他的！'
     : memory
       ? (multi ? 'Write the whole word from its sound. 聽音寫詞語！' : 'No outline this time. Write it from memory! 憑記憶寫寫看！')
@@ -246,6 +253,7 @@ function maskWord(w) {
             </div>
           </template>
           <template v-else>
+            <button class="pill hear" aria-label="Hear the word 聽" @click="sayWord(word.word)">🔊</button>
             <div class="zyrow"><Zhuyin v-for="(z, i) in word.zhuyin" :key="i" :syl="z" :size="28" /></div>
             <div>
               <div v-if="showMeaning" class="mean">{{ word.meaning }}</div>
@@ -263,6 +271,7 @@ function maskWord(w) {
         <div class="words zh">
           <template v-if="view === 'char'">
             <div v-for="w in item.words" :key="w.id" class="word">
+              <button class="pill hear small-hear" aria-label="Hear the word 聽" @click="sayWord(w.word)">🔊</button>
               <div class="w"><span v-for="(x, i) in maskWord(w)" :key="i"><b v-if="x.target && hideAnswer" class="q">？</b><b v-else-if="x.target">{{ x.c }}</b><template v-else>{{ x.c }}</template></span></div>
               <div><div class="p">{{ w.zhuyin.join(' ') }}</div><div class="t">{{ w.meaning }}</div></div>
             </div>
@@ -322,6 +331,8 @@ button.word[aria-current=true] { outline: 3px solid var(--green) }
 .p.big { font-size: 18px; color: var(--ink) }
 .t { font-size: 16px }
 .ws { margin-left: auto }
+.hear { min-width: 56px; min-height: 56px; font-size: 26px; padding: 0; flex: none }
+.hear.small-hear { min-width: 44px; min-height: 44px; font-size: 20px }
 /* Left-handed: mirror the layout so the writing hand does not cover the coach panel. */
 main.lefty { grid-template-columns: minmax(280px, 1fr) minmax(0, 1.25fr) }
 main.lefty .writing { order: 2 }

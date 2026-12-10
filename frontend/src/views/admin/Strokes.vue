@@ -32,7 +32,8 @@ async function load() {
   overrides.value = (await get('/char-overrides')).overrides
   sets.value = (await get('/sets')).sets
     .filter((s) => (s.lang || 'zh') === 'zh')
-    .map((s) => ({ ...s, chars: [...new Set([...(s.chars || '')].filter(isHanzi))] }))
+    .map((s) => ({ ...s, chars: [...new Set([...(s.chars || '')].filter(isHanzi))],
+                   wordChars: [...new Set([...(s.word_chars || '')].filter(isHanzi))] }))
     .filter((s) => s.chars.length)
 }
 function openOther() {
@@ -106,6 +107,16 @@ onMounted(load)
             <template v-else>{{ c }}</template>
           </button>
         </div>
+        <template v-if="s.wordChars.length">
+          <div class="sub">In the 詞語</div>
+          <div class="chars zh">
+            <button v-for="c in s.wordChars" :key="c" class="ch small-ch" :aria-label="c"
+                    :class="{ custom: custom[c], on: !custom[c] && flagged.has(c), cur: editing === c }" @click="openEditor(c)">
+              <StrokeGlyph v-if="custom[c]" :strokes="custom[c]" :size="28" />
+              <template v-else>{{ c }}</template>
+            </button>
+          </div>
+        </template>
       </div>
       <form class="row other" @submit.prevent="openOther">
         <label>Any other character (e.g. one only in a 詞語)
@@ -151,6 +162,8 @@ onMounted(load)
 .set-title { font-weight: 700; margin-bottom: 6px }
 .chars { display: flex; flex-wrap: wrap; gap: 8px }
 .ch.cur { outline: 3px solid var(--green) }
+.sub { color: var(--soft); font-size: 14px; margin: 8px 0 4px }
+.ch.small-ch { width: 44px; height: 44px; font-size: 24px }
 .ch { position: relative; display: grid; place-items: center }
 .ch.custom { background: #fff3e4; box-shadow: 0 0 0 3px var(--stroke) inset, 0 2px 0 var(--line) }
 .ch.custom::after { content: '✏️'; position: absolute; top: -8px; right: -8px; font-size: 14px }

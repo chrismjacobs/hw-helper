@@ -151,6 +151,56 @@ def register_cli(app: Flask) -> None:
             click.echo(f"student login link: /api/auth/student/{student.login_token}")
         db.session.commit()
 
+    @app.cli.group("strokes")
+    def strokes_group():
+        """Taiwan-textbook fixes to stroke data (char_overrides). See app/stroke_adjust.py."""
+
+    @strokes_group.command("adjust")
+    @click.argument("char")
+    @click.option("--rotate", "rotations", multiple=True, metavar="N:DEG",
+                  help="Rotate stroke N (1-based) by DEG degrees about its start: + right end up, - down.")
+    @click.option("--note", default=None, help="Notice shown with the character (optional).")
+    @click.option("--preview", "preview_path", default=None, help="Write a before/after SVG here.")
+    @click.option("--save/--no-save", default=True, help="--no-save: preview only.")
+    def strokes_adjust(char: str, rotations: tuple[str, ...], note: str | None, preview_path: str | None,
+                       save: bool):
+        """Start from the standard data for CHAR and rotate the given strokes, e.g.
+        `flask strokes adjust 腳 --rotate 3:-30 --rotate 4:30` (⺼: 點 then 挑)."""
+        from .stroke_adjust import preview_svg, rotate_strokes
+        from .strokes import _load_file
+        base = _load_file(str(app.config["STROKE_DATA_DIR"]), char)
+        if not base:
+            raise click.ClickException(f"No stroke data for {char!r}.")
+        try:
+            angles = {int(n): float(d) for n, d in (r.split(":") for r in rotations)}
+            data = rotate_strokes(base, angles)
+        except ValueError as e:
+            raise click.ClickException(str(e))
+        if preview_path:
+            Path(preview_path).write_text(preview_svg(base, data, set(angles), char), encoding="utf-8")
+            click.echo(f"preview: {preview_path}")
+        if save:
+            o = db.session.get(CharOverride, char) or CharOverride(char=char)
+            o.data = data
+            if note is not None:
+                o.note = note or None
+            db.session.add(o)
+            db.session.commit()
+            click.echo(f"saved override for {char}: " + ", ".join(f"stroke {n} {d:+g}°" for n, d in angles.items()))
+
+    @strokes_group.command("reset")
+    @click.argument("char")
+    def strokes_reset(char: str):
+        """Back to the standard stroke data for CHAR (keeps any notice)."""
+        o = db.session.get(CharOverride, char)
+        if not o or not o.data:
+            raise click.ClickException(f"{char} has no stroke override.")
+        o.data = None
+        if not o.note:
+            db.session.delete(o)
+        db.session.commit()
+        click.echo(f"{char}: standard stroke data again.")
+
     @app.cli.group("audio")
     def audio_group():
         """Recorded read-aloud clips (ElevenLabs). Needs ELEVENLABS_API_KEY and a voice per language:

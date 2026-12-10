@@ -206,3 +206,13 @@ Newest last. See CLAUDE.md for the original brief.
   (the service worker serves it with range support); "Ready offline ✓" waits for them.
 - Voices per language from `ELEVENLABS_VOICE_EN/_ZH/_JA` (local `.env` only, with
   `ELEVENLABS_API_KEY`; Render never calls ElevenLabs).
+
+## 2026-12-10 — Taiwan stroke shapes: per-character adjustments
+
+- Some textbook shapes differ from hanzi-writer-data only in a stroke's angle. First case: the flesh
+  radical ⺼ on the left (腳): Taiwan writes its inner strokes as 點 + 挑, the data has two flat lines.
+  AnimCJK's Taiwan data has the same flat shape for these, so it is no help here.
+- `flask strokes adjust CHAR --rotate N:DEG [--preview f.svg] [--no-save]` rotates stroke N's outline
+  and median together about its start (stays joined to the stroke it starts from) and saves the
+  result as `char_overrides.data`, which the bundle and `/api/strokes` already prefer.
+  `flask strokes reset CHAR` goes back to the standard data. 腳: 3:-30, 4:+30.

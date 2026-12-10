@@ -256,6 +256,30 @@ def test_japanese_set(app, adult, tmp_path):
     assert prog["readings"] == []
 
 
+def test_stroke_adjust(app):
+    """`flask strokes adjust`: rotates a stroke about its start, saves an override the bundle uses."""
+    from app.stroke_adjust import rotate_strokes
+    base = {"strokes": ["M 0 0 L 100 0 Q 100 10 0 10 Z"], "medians": [[[0, 5], [100, 5]]]}
+    down = rotate_strokes(base, {1: -30})
+    assert down["medians"][0][0] == [0, 5] and down["medians"][0][1] == [87, -45]  # start stays, end drops
+    assert down["strokes"][0].startswith("M -2 1 L 84 -49") and base["medians"][0][1] == [100, 5]
+    with pytest.raises(ValueError):
+        rotate_strokes(base, {2: 10})
+
+    run = app.test_cli_runner()
+    r = run.invoke(args=["strokes", "adjust", "腳", "--rotate", "3:-30", "--rotate", "4:30"])
+    assert r.exit_code == 0, r.output
+    with app.app_context():
+        from app.strokes import _load_file, stroke_data
+        std = _load_file(str(app.config["STROKE_DATA_DIR"]), "腳")
+        got = stroke_data("腳")
+        assert got["medians"][2][0] == std["medians"][2][0] and got["medians"][2][-1][1] < std["medians"][2][-1][1]
+        assert got["medians"][3][-1][1] > std["medians"][3][-1][1] and got["strokes"][0] == std["strokes"][0]
+    assert run.invoke(args=["strokes", "reset", "腳"]).exit_code == 0
+    with app.app_context():
+        assert stroke_data("腳") == std
+
+
 @pytest.mark.skipif(not shutil.which("node"), reason="needs node (scripts/audio_texts.mjs)")
 def test_audio_clips(app, adult, tmp_path, monkeypatch):
     """`flask audio make`: records each spoken text once, maps it in sets.audio, serves it in ranges."""

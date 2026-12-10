@@ -31,7 +31,8 @@ const routes = [
   { path: '/quest', name: 'quest', component: () => import('./views/quest/Remote.vue'), meta: { adult: true } },
   { path: '/quest/setup', name: 'quest-setup', component: () => import('./views/quest/Setup.vue'), meta: { adult: true } },
   { path: '/quest/display/:token', name: 'quest-display', component: () => import('./views/quest/Display.vue'), props: true },
-  { path: '/:pathMatch(.*)*', redirect: '/' },
+  // Unknown address: look for a newer app version first (see NotFound.vue), don't redirect it away.
+  { path: '/:pathMatch(.*)*', name: 'not-found', component: () => import('./views/NotFound.vue') },
 ]
 
 export const router = createRouter({ history: createWebHistory(), routes })

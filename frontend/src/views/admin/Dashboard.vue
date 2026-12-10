@@ -6,6 +6,9 @@ import { del, get, patch, post, put } from '../../api.js'
 import { session } from '../../session.js'
 import AdminNav from '../../components/AdminNav.vue'
 import PicturePin from '../../components/PicturePin.vue'
+import { hardReset } from '../../lib/update.js'
+
+const version = __BUILD_TIME__ // eslint-disable-line no-undef
 
 const groups = ref([])
 const avatars = ref([])
@@ -140,6 +143,9 @@ onMounted(load)
         <button class="pill" @click="pinFor = null">Cancel</button>
       </div>
     </div>
+    <p class="muted small row">App version {{ version }}
+      <button class="pill small" title="Reload the newest version of the app on this device" @click="hardReset">Update app</button>
+    </p>
   </div>
 </template>
 

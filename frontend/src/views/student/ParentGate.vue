@@ -7,6 +7,7 @@ import SettingsForm from '../../components/SettingsForm.vue'
 import VoicePicker from '../../components/VoicePicker.vue'
 import { offline, saveSettingsOnDevice, signOutDevice } from '../../lib/offline.js'
 import { checkPin } from '../../lib/util.js'
+import { hardReset } from '../../lib/update.js'
 import { post } from '../../api.js'
 import { session } from '../../session.js'
 
@@ -72,7 +73,9 @@ async function signOut() {
       <p v-if="error" class="error">{{ error }}</p>
       <p class="muted">Changes apply on this iPad now and sync to the server when online.</p>
     </template>
-    <p class="muted small">App version {{ version }}</p>
+    <p class="muted small row">App version {{ version }}
+      <button class="pill small" @click="hardReset">Update app</button>
+    </p>
   </div>
 </template>
 

@@ -246,3 +246,14 @@ Newest last. See CLAUDE.md for the original brief.
   app's other fonts (cached by the service worker), not self-hosted.
 - Not built yet (spec M3–M4): ready check, breaks, editing task templates and mechanic settings,
   end-of-session summary and trends.
+
+## 2026-12-10 — New pages after a deploy: unknown addresses wait for the update
+
+- Problem: right after the Quest deploy, typing `/quest/setup` showed the saved (old) app, whose
+  catch-all route redirected to `/`; the new version then installed and reloaded, but at `/`.
+- Unknown addresses now open `NotFound.vue` instead of redirecting. If an older saved copy is running
+  the page (there is a service-worker controller), it asks for an update; the new version reloads the
+  page at the same address. Otherwise it shows "Page not found" with Home and **Update app**.
+- **Update app** (parent dashboard and the iPad's parent screen, next to the version) unregisters the
+  service worker, deletes the precache and reloads. The offline bundle, unsynced attempts (IndexedDB)
+  and recorded audio clips are kept.

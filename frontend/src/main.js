@@ -3,6 +3,7 @@ import { registerSW } from 'virtual:pwa-register'
 import App from './App.vue'
 import { router } from './router.js'
 import { offline, loadLocal, startAutoSync } from './lib/offline.js'
+import { sw } from './lib/update.js'
 import './styles.css'
 
 // A Home Screen app on iPad is usually resumed rather than relaunched, and the browser only checks for
@@ -13,6 +14,7 @@ registerSW({
   immediate: true,
   onRegisteredSW(_url, reg) {
     if (!reg) return
+    sw.reg = reg
     const check = () => { if (navigator.onLine) reg.update().catch(() => {}) }
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check() })
     setInterval(check, 30 * 60 * 1000)

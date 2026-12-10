@@ -1,7 +1,8 @@
 <script setup>
 // Tonight's homework + buddy + display link (focusMode.MD §8). /quest/setup?s=<student id>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import QRCode from 'qrcode'
 import { get, post, put } from '../../api.js'
 import BuddySvg from '../../quest/BuddySvg.vue'
 import QuestIcon from '../../quest/QuestIcon.vue'
@@ -26,6 +27,24 @@ const displayUrl = computed(() => detail.value && location.origin + detail.value
 const running = computed(() => ['setup', 'active'].includes(detail.value?.snapshot.status))
 const planKey = () => `quest-plan-${studentId.value}`
 
+// QR code of the display link, to open it on the other device by scanning.
+const qr = ref('')
+watch(displayUrl, async (url) => {
+  qr.value = url ? await QRCode.toDataURL(url, { width: 280, margin: 1 }) : ''
+})
+
+// Fog speed: minutes off task until full fog (it clears 3x faster). Default 10.
+const fogMinutes = computed(() => {
+  const rate = detail.value?.profile.settings?.fog_in_per_s
+  return rate ? Math.round(1 / (rate * 60)) : 10
+})
+async function setFog(d) {
+  const minutes = Math.max(1, Math.min(30, fogMinutes.value + d))
+  try {
+    detail.value.profile = (await put(`/quest/students/${studentId.value}/settings`, { fog_full_minutes: minutes })).profile
+  } catch (e) { error.value = e.message }
+}
+
 // Same split as the server: balanced groups in order (10 characters, 4 levels -> 3, 3, 2, 2).
 function split(chars, levels) {
   const n = Math.max(1, Math.min(levels, chars.length))
@@ -36,18 +55,30 @@ function split(chars, levels) {
   return out
 }
 
+const isVocab = (t) => tplById(t.template_id)?.kind === 'vocab'
+
+// Vocab tasks: `count` characters this session; the set is optional and only lets the display show
+// the characters (its first `count`) instead of dots.
 function newTask(tpl) {
-  const sets = detail.value.sets
   return { template_id: tpl.id, levels: tpl.default_levels, minutes_per_level: tpl.default_minutes_per_level,
-           set_id: tpl.kind === 'vocab' ? (sets[sets.length - 1]?.id ?? null) : null }
+           count: tpl.kind === 'vocab' ? 10 : null, set_id: null }
 }
 function changeTemplate(t) {
   const fresh = newTask(tplById(t.template_id))
   Object.assign(t, fresh)
 }
+function changeSet(t) {
+  const s = setById(t.set_id)
+  if (s) t.count = s.chars.length
+  t.levels = Math.min(t.levels, maxLevels(t))
+}
 function maxLevels(t) {
-  if (tplById(t.template_id)?.kind !== 'vocab') return 4
-  return Math.max(1, Math.min(4, setById(t.set_id)?.chars.length || 1))
+  return isVocab(t) ? Math.max(1, Math.min(4, t.count || 1)) : 4
+}
+function groups(t) {
+  const chars = (setById(t.set_id)?.chars || []).slice(0, t.count)
+  while (chars.length < t.count) chars.push(null)
+  return split(chars, t.levels).map((g) => g.map((c) => c || '●').join(''))
 }
 function step(t, key, d, lo, hi) { t[key] = Math.max(lo, Math.min(hi, t[key] + d)) }
 
@@ -59,6 +90,10 @@ async function load(id) {
   let plan = []
   try { plan = JSON.parse(localStorage.getItem(planKey()) || '[]') } catch { /* ignore */ }
   tasks.value = plan.filter((t) => tplById(t.template_id))
+  for (const t of tasks.value) { // plans saved before "characters this session" existed
+    if (t.set_id && !setById(t.set_id)) t.set_id = null
+    if (isVocab(t) && !t.count) t.count = setById(t.set_id)?.chars.length || 10
+  }
   if (!tasks.value.length && templates.value.length) tasks.value = [newTask(templates.value[0])]
 }
 
@@ -126,10 +161,18 @@ onMounted(async () => {
             </select>
             <button class="x" aria-label="Remove task" @click="tasks.splice(i, 1)">×</button>
           </div>
-          <div v-if="tplById(t.template_id)?.kind === 'vocab'" class="q-row">
-            <select v-model="t.set_id" class="zh" @change="t.levels = Math.min(t.levels, maxLevels(t))">
-              <option v-if="!detail.sets.length" :value="null">No 生字 sets yet</option>
-              <option v-for="s in detail.sets" :key="s.id" :value="s.id">{{ s.unit ? `L${s.unit} ` : '' }}{{ s.title }}</option>
+          <div v-if="isVocab(t)" class="q-row steppers">
+            <div class="stepper">
+              <span>Characters this session</span>
+              <button @click="step(t, 'count', -1, 1, 60); t.levels = Math.min(t.levels, maxLevels(t))">−</button>
+              <b>{{ t.count }}</b>
+              <button @click="step(t, 'count', 1, 1, 60)">+</button>
+            </div>
+          </div>
+          <div v-if="isVocab(t)" class="q-row">
+            <select v-model="t.set_id" class="zh" aria-label="生字 set (optional)" @change="changeSet(t)">
+              <option :value="null">No set: dots on the display</option>
+              <option v-for="s in detail.sets" :key="s.id" :value="s.id">Show characters: {{ s.unit ? `L${s.unit} ` : '' }}{{ s.title }}</option>
             </select>
           </div>
           <div class="q-row steppers">
@@ -146,8 +189,8 @@ onMounted(async () => {
               <button @click="step(t, 'minutes_per_level', 1, 1, 60)">+</button>
             </div>
           </div>
-          <div v-if="tplById(t.template_id)?.kind === 'vocab' && setById(t.set_id)" class="groups zh">
-            <span v-for="(g, k) in split(setById(t.set_id).chars, t.levels)" :key="k">{{ g.join('') }}</span>
+          <div v-if="isVocab(t)" class="groups zh">
+            <span v-for="(g, k) in groups(t)" :key="k">{{ g }}</span>
           </div>
         </div>
         <button class="add" :disabled="tasks.length >= 8" @click="tasks.push(newTask(templates[0]))">+ Add task</button>
@@ -156,7 +199,9 @@ onMounted(async () => {
 
         <section class="q-card">
           <h2>Display</h2>
-          <p class="q-muted">Open this link on the screen above the desk (computer, old phone or tablet). It needs no login, so keep it private.</p>
+          <p class="q-muted">Scan this with the camera of the device above the desk (old phone or tablet), or open
+            the link on a computer. It needs no login, so keep it private.</p>
+          <img v-if="qr" class="qr" :src="qr" alt="QR code of the display link" width="220" height="220" />
           <div class="link-row">
             <code>{{ displayUrl }}</code>
           </div>
@@ -165,6 +210,18 @@ onMounted(async () => {
             <a class="small" :href="detail.profile.display_path" target="_blank" rel="noopener">Open</a>
             <button class="small" @click="newLink">New link</button>
           </div>
+        </section>
+
+        <section class="q-card">
+          <h2>Fog</h2>
+          <div class="stepper">
+            <span>Full fog after (minutes off task)</span>
+            <button @click="setFog(-1)">−</button>
+            <b>{{ fogMinutes }}</b>
+            <button @click="setFog(1)">+</button>
+          </div>
+          <p class="q-muted">It clears 3× faster once he's back on task. Changes apply straight away, also to
+            homework that's running. Try 1–2 minutes to see the fog when testing.</p>
         </section>
 
         <section class="q-card buddy">
@@ -217,6 +274,7 @@ select, input { flex: 1; min-height: 44px; border-radius: 12px; border: 1px soli
 .small { min-height: 44px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--border); background: transparent;
   color: var(--text-2); font-size: 15px; font-weight: 800; display: inline-flex; align-items: center; text-decoration: none }
 .link-row code { display: block; font-size: 12px; color: var(--text-3); word-break: break-all; background: var(--bg-remote); padding: 8px; border-radius: 10px }
+.qr { align-self: center; background: #fff; border-radius: 12px; padding: 8px; image-rendering: pixelated }
 .buddy-row { display: flex; gap: 14px; align-items: center }
 .buddy-form { flex: 1; display: flex; flex-direction: column; gap: 10px }
 .swatches { display: flex; gap: 8px; flex-wrap: wrap }

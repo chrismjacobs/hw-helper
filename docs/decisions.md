@@ -247,6 +247,18 @@ Newest last. See CLAUDE.md for the original brief.
 - Not built yet (spec M3–M4): ready check, breaks, editing task templates and mechanic settings,
   end-of-session summary and trends.
 
+## 2026-12-10 — Vocab tasks: "characters this session" (a number), set optional
+
+- What matters for an evening is how many characters he writes, not which ones, and it's often only
+  part of a unit. A vocab task now takes **Characters this session** (1–60), split into the levels as
+  before. Without a set the levels hold placeholders (`null` in `level_chars`) and the display draws
+  one dot per character; picking a set shows its first N characters instead.
+
+- Setup shows a **QR code** of the display link, and a **Fog** setting: "full fog after N minutes"
+  (1–30, default 10, the spec's rate); it clears 3× faster, as in the spec. Stored in
+  `quest_profiles.settings`; changes re-time a running session too, because replay uses the current
+  settings.
+
 ## 2026-12-10 — New pages after a deploy: unknown addresses wait for the update
 
 - Problem: right after the Quest deploy, typing `/quest/setup` showed the saved (old) app, whose

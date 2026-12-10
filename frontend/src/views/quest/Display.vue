@@ -173,7 +173,10 @@ onBeforeUnmount(() => {
                 <div v-show="showMark" class="level-mark" :style="{ left: vals.earned * 100 + '%' }"></div>
               </template>
               <div v-if="b.chars" class="level-chars zh" :style="{ fontSize: charSize(b.chars.length) + 'px' }">
-                <span v-for="(ch, k) in b.chars" :key="k">{{ ch }}</span>
+                <template v-for="(ch, k) in b.chars" :key="k">
+                  <span v-if="ch">{{ ch }}</span>
+                  <i v-else class="dot"></i>
+                </template>
               </div>
             </div>
           </div>
@@ -240,7 +243,9 @@ onBeforeUnmount(() => {
   border-left: 3px dashed var(--text-2); transition: left var(--t-drain) ease; }
 .level-chars { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
   gap: 2px; color: var(--text-3); font-weight: 700; line-height: 1; }
+.level-chars .dot { width: .45em; height: .45em; margin: 0 .14em; border-radius: 50%; background: currentColor; }
 .level.current .level-chars { color: #fff; text-shadow: 0 1px 3px rgba(6,35,63,.9); }
+.level.current .level-chars .dot { box-shadow: 0 1px 3px rgba(6,35,63,.9); }
 .level.done .level-chars { color: var(--accent-ink); }
 .level.gold .level-chars { color: var(--gold-ink); }
 

@@ -69,7 +69,8 @@ class QuestSessionTask(db.Model):
     levels: Mapped[int] = mapped_column(Integer, default=1)
     minutes_per_level: Mapped[int] = mapped_column(Integer, default=10)
     set_id: Mapped[Optional[int]] = mapped_column(ForeignKey("sets.id", ondelete="SET NULL"))
-    # vocab tasks: one list of characters per level, e.g. [["國", "赤", "定"], ["前", "後"]]
+    # vocab tasks: one list per level, e.g. [["國", "赤", "定"], ["前", "後"]]. null stands for a
+    # character when no set was picked (the display draws a dot).
     level_chars: Mapped[Optional[list[list[str]]]] = mapped_column(JSONType)
 
 

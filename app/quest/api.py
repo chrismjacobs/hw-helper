@@ -16,6 +16,7 @@ bp = Blueprint("quest", __name__)
 
 BUDDY_COLORS = ["#4DA3FF", "#3CC6B0", "#9B8CFF", "#FF8A5B", "#F5C451", "#FF6FA8"]
 MAX_TASKS = 8
+MAX_CHARS = 60  # characters in one vocab task
 
 
 def own_student(sid: int) -> Student:
@@ -35,7 +36,7 @@ def profile_out(p: QuestProfile) -> dict:
             "display_path": f"/quest/display/{p.display_token}", "settings": p.settings or {}}
 
 
-def split_levels(chars: list[str], levels: int) -> list[list[str]]:
+def split_levels(chars: list, levels: int) -> list[list]:
     """Balanced groups in order: 10 characters in 4 levels -> 3, 3, 2, 2."""
     levels = max(1, min(levels, len(chars)))
     base, extra = divmod(len(chars), levels)
@@ -97,6 +98,20 @@ def set_buddy(sid: int):
     return jsonify(profile=profile_out(p))
 
 
+@bp.put("/quest/students/<int:sid>/settings")
+@adult_required
+def set_settings(sid: int):
+    """{fog_full_minutes}: minutes off task until full fog. It clears 3x faster (focusMode.MD §4.1).
+    Applies at once, also to a running session (replay uses the current settings)."""
+    st = own_student(sid)
+    minutes = _int(body().get("fog_full_minutes"), 1, 30, "Minutes until full fog")
+    p = service.profile_for(st)
+    p.settings = {**(p.settings or {}), "fog_in_per_s": 1 / (minutes * 60), "fog_out_per_s": 3 / (minutes * 60)}
+    db.session.commit()
+    service.broadcast(st)
+    return jsonify(profile=profile_out(p))
+
+
 @bp.post("/quest/students/<int:sid>/display-link")
 @adult_required
 def reset_display_link(sid: int):
@@ -110,8 +125,10 @@ def reset_display_link(sid: int):
 @bp.post("/quest/students/<int:sid>/sessions")
 @adult_required
 def create_session(sid: int):
-    """Tonight's homework: {tasks: [{template_id, levels, minutes_per_level, set_id?}]}.
-    Any unfinished session for this student is ended first."""
+    """Tonight's homework: {tasks: [{template_id, levels, minutes_per_level, count?, set_id?}]}.
+    Vocab tasks need `count` (characters this session) and/or a 生字 set. Without a set the levels
+    hold placeholders (null), which the display draws as dots; with one, the set's first `count`
+    characters are shown. Any unfinished session for this student is ended first."""
     st = own_student(sid)
     me = current_adult()
     raw = body().get("tasks")
@@ -128,11 +145,18 @@ def create_session(sid: int):
         task = QuestSessionTask(template_id=tpl.id, name=tpl.name, icon=tpl.icon, kind=tpl.kind,
                                 position=pos, levels=levels, minutes_per_level=minutes)
         if tpl.kind == "vocab":
-            vs = db.session.get(VocabSet, r.get("set_id") or 0)
-            if vs is None or vs.owner_id != me.id or vs.lang != "zh" or not vs.items:
-                abort(400, f"Pick a 生字 set for {tpl.name}.")
-            task.set_id = vs.id
-            task.level_chars = split_levels([i.char for i in vs.items], levels)
+            chars: list = []
+            if r.get("set_id"):
+                vs = db.session.get(VocabSet, r["set_id"])
+                if vs is None or vs.owner_id != me.id or vs.lang != "zh" or not vs.items:
+                    abort(400, f"That 生字 set can't be used for {tpl.name}.")
+                task.set_id = vs.id
+                chars = [i.char for i in vs.items]
+            if r.get("count") is None and not chars:
+                abort(400, f"Say how many characters for {tpl.name}.")
+            count = _int(r.get("count", len(chars)), 1, MAX_CHARS, "Characters this session")
+            chars = (chars + [None] * count)[:count]
+            task.level_chars = split_levels(chars, levels)
             task.levels = len(task.level_chars)
         tasks.append(task)
 

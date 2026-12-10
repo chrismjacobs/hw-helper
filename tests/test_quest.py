@@ -112,12 +112,33 @@ def test_quest_flow(app, adult):
     assert other.get(f"/api/quest/students/{st['id']}").status_code == 404
 
 
-def test_vocab_task_needs_a_set(app, adult):
+def test_fog_speed_setting(app, adult):
+    st = _student(adult)
+    url = f"/api/quest/students/{st['id']}/settings"
+    p = adult.put(url, json={"fog_full_minutes": 2}).json["profile"]
+    assert p["settings"]["fog_in_per_s"] == pytest.approx(1 / 120)
+    assert p["settings"]["fog_out_per_s"] == pytest.approx(3 / 120)
+    assert adult.get(f"/api/quest/students/{st['id']}").json["snapshot"]["rates"]["fog_in"] == pytest.approx(1 / 120)
+    assert adult.put(url, json={"fog_full_minutes": 0}).status_code == 400
+
+
+def test_vocab_task_by_count(app, adult):
+    set_ids = seed_sets(adult)
     st = _student(adult)
     tpl = next(t for t in adult.get(f"/api/quest/students/{st['id']}").json["templates"] if t["kind"] == "vocab")
-    r = adult.post(f"/api/quest/students/{st['id']}/sessions",
-                   json={"tasks": [{"template_id": tpl["id"], "levels": 2, "minutes_per_level": 5}]})
-    assert r.status_code == 400
+
+    def make(**extra):
+        return adult.post(f"/api/quest/students/{st['id']}/sessions", json={"tasks": [
+            {"template_id": tpl["id"], "levels": 4, "minutes_per_level": 5, **extra}]})
+
+    assert make().status_code == 400  # neither a number nor a set
+    # Just a number: placeholders (dots on the display), 13 in 4 levels -> 4, 3, 3, 3.
+    chars = make(count=13).json["snapshot"]["tasks"][0]["level_chars"]
+    assert [len(g) for g in chars] == [4, 3, 3, 3] and sum(chars, []) == [None] * 13
+    # A set and a smaller number: the set's first characters.
+    chars = make(count=5, set_id=set_ids[0]).json["snapshot"]["tasks"][0]["level_chars"]
+    assert sum(chars, []) == ["國", "赤", "定", "涼", "宮"]
+    assert make(count=0).status_code == 400
 
 
 def test_socket_push(app, adult):

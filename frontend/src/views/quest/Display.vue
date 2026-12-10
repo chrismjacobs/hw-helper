@@ -8,6 +8,7 @@ import QuestIcon from '../../quest/QuestIcon.vue'
 import { valuesAt } from '../../quest/extrapolate.js'
 import { connectQuest, serverNow, setSnap } from '../../quest/live.js'
 import { NOTES } from '../../quest/strings.js'
+import { playSfx, preloadSfx, sfx, unlockSfx } from '../../lib/sfx.js'
 import '../../quest/quest.css'
 
 const props = defineProps({ token: String })
@@ -43,6 +44,7 @@ watch(() => live.snap?.celebrate, (c) => {
   seen.add(c.event_id)
   if (serverNow(live) - c.ts_ms > 8000) return
   celebrating.value = c
+  playSfx('extraLife') // every level, including the last one of a task or session
   setTimeout(() => { if (celebrating.value === c) celebrating.value = null }, 6000)
 })
 // An undo of the celebrated level stops the party.
@@ -132,6 +134,13 @@ function fit() {
   scale.value = Math.min(window.innerWidth / W, window.innerHeight / H)
 }
 
+// Browsers keep a page silent until it has been tapped once. The page itself ignores taps
+// (pointer-events: none), so listen on the window.
+function onTap() {
+  unlockSfx()
+  navigator.wakeLock?.request('screen').catch(() => {})
+}
+
 async function heartbeat() {
   try { await api(`/quest/display/${props.token}/heartbeat`, { method: 'POST' }) } catch { /* reconnects */ }
 }
@@ -139,6 +148,8 @@ async function heartbeat() {
 onMounted(async () => {
   fit()
   window.addEventListener('resize', fit)
+  window.addEventListener('pointerdown', onTap)
+  preloadSfx()
   try {
     const r = await api(`/quest/display/${props.token}`)
     if (!live.snap) setSnap(live, r.snapshot)
@@ -158,6 +169,7 @@ onMounted(async () => {
 onBeforeUnmount(() => {
   timers.forEach(clearInterval)
   window.removeEventListener('resize', fit)
+  window.removeEventListener('pointerdown', onTap)
   live.close()
 })
 </script>
@@ -210,6 +222,7 @@ onBeforeUnmount(() => {
       <div v-else class="idle"><span>{{ live.error ? 'Connecting…' : 'Homework Quest' }}</span></div>
     </div>
     <div v-if="lostConnection" class="lost-dot" title="Reconnecting"></div>
+    <div v-if="!sfx.ready && !badLink" class="sound-hint">🔇 Tap screen for sound</div>
   </div>
 </template>
 
@@ -219,6 +232,8 @@ onBeforeUnmount(() => {
 .bad-link { color: var(--text-3); text-align: center; margin-top: 30vh; font-size: 20px; padding: 0 20px }
 .idle { width: 100%; height: 100%; display: flex; align-items: flex-end; justify-content: center }
 .idle span { color: #1A2330; font-size: 14px; font-weight: 700 }
+.sound-hint { position: fixed; left: 50%; bottom: 10px; transform: translateX(-50%); padding: 6px 14px;
+  border-radius: 999px; background: rgba(255,255,255,.12); color: var(--text-2); font-size: 14px; font-weight: 700 }
 .lost-dot { position: fixed; right: 10px; bottom: 10px; width: 10px; height: 10px; border-radius: 50%; background: var(--drift); opacity: .7 }
 
 .display { width: 915px; height: 412px; box-sizing: border-box; padding: 28px; position: relative;

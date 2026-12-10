@@ -285,3 +285,14 @@ Newest last. See CLAUDE.md for the original brief.
 - **Update app** (parent dashboard and the iPad's parent screen, next to the version) unregisters the
   service worker, deletes the precache and reloads. The offline bundle, unsynced attempts (IndexedDB)
   and recorded audio clips are kept.
+
+## 2026-12-10 — Sound effects (recorded files)
+
+- Effects are MP3s in `frontend/public/sounds/`, listed by name in `frontend/src/lib/sfx.js` and
+  precached by the service worker (`mp3` added to `globPatterns`), so they play offline. Played through
+  Web Audio so one tap unlocks every effect and playback starts at once.
+- First effect: `extra_life.mp3` plays on the Quest display whenever a level is passed (including the
+  last level of a task or session).
+- Browsers stay silent until a page is tapped once. The display ignores taps, so it listens on the
+  window and shows "🔇 Tap screen for sound" until audio is unlocked. The same tap retries the screen
+  wake lock.

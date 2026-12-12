@@ -42,11 +42,15 @@ onBeforeUnmount(() => { run++; ro?.disconnect() })
 
 const writers = () => boards.slice(0, n.value).map((b) => b?.writer).filter(Boolean)
 const kept = ref([])
+// Per character after it is written: 'good' (within the 3-star slips) or 'slip'; '' before.
+const results = ref([])
+const resultFor = (slips) => (slips <= (props.settings.stars?.three ?? 0) ? 'good' : 'slip')
 const stateOf = (i) => (current.value < 0 || kept.value.includes(i) ? '' : i === current.value ? 'now' : i > current.value ? 'wait' : '')
 
 function cancel() {
   run++
   current.value = -1
+  results.value = []
   for (const w of writers()) { w.cancelQuiz(); w.hideCharacter() }
 }
 
@@ -73,6 +77,7 @@ async function quiz({ memory, keep = [], onCorrect, onMistake, onCharDone, onCom
   const r = run
   await nextTick()
   kept.value = keep
+  results.value = writers().map((_, k) => (keep.includes(k) ? 'good' : ''))
   const faint = memory && props.settings.write_mode?.faint_outline
   writers().forEach((w, k) => {
     if (keep.includes(k)) { w.showCharacter(); return }
@@ -94,6 +99,7 @@ async function quiz({ memory, keep = [], onCorrect, onMistake, onCharDone, onCom
       onComplete: (d) => {
         mistakes += d.totalMistakes
         perChar[k] = d.totalMistakes
+        results.value[k] = resultFor(d.totalMistakes)
         writers()[k].showCharacter()
         if (j < todo.length - 1) onCharDone?.(k)
         go(j + 1)
@@ -120,7 +126,7 @@ defineExpose({ cancel, watchAll, quiz, showAll, burst })
   <div ref="wrap" class="wrap">
     <div class="boards">
       <WritingBoard v-for="(c, i) in chars" :key="i + c" :ref="(el) => { boards[i] = el }" :char="c" :size="size" :colors="colors"
-                    :leniency="leniency" :hint="hint" :loader="loader" :state="stateOf(i)" :multi="multi" />
+                    :leniency="leniency" :hint="hint" :loader="loader" :state="stateOf(i)" :result="results[i] || ''" :multi="multi" />
       <div class="burst" :class="{ on: bursting }" @animationend="bursting = false"><span>{{ burstText }}</span></div>
     </div>
   </div>

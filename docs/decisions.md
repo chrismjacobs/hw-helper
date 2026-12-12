@@ -263,6 +263,10 @@ Newest last. See CLAUDE.md for the original brief.
   keeps the characters written within the 3-star slips and only asks for the others; stars come from
   the whole word (kept characters count with their earlier slips). `word`: the whole word again, in
   one go. Only in the 生字 practice screen for now.
+  Made visible: each finished box turns light green (kept) or light yellow (to write again), and
+  "↺ Again" sits under the boxes and only appears once every character is written, so a slip never
+  stops the child: they keep going and know there is another chance at the end. The side panel's
+  button became "↺ Start over" (whole word, any time).
 
 - **詞語 are read aloud** like the English spelling words: `clipTexts` now lists each Chinese
   set's words (kind `word`), so `flask audio make --all --lang zh --kind word` records them. In

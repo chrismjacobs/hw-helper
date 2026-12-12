@@ -102,6 +102,8 @@ function goodChars() {
   const three = settings.value?.stars?.three ?? 0
   return (charSlips || []).map((v, k) => (v <= three ? k : -1)).filter((k) => k >= 0)
 }
+// After a finished 寫 of a word: how many (yellow) characters Again would ask for; 0 = whole word.
+const redoCount = ref(0)
 
 async function setMode(m, again = false) {
   if (testOnly.value) m = 'write'
@@ -158,6 +160,7 @@ async function finish(memory, mistakes, perChar) {
   if (memory) charSlips = perChar.map((v, k) => v ?? charSlips?.[k] ?? 0)
   const earned = starsFor(memory ? 'write' : 'trace', mistakes, n, settings.value)
   const redoSome = memory && keepGood.value && n > 1 && earned < 3 && goodChars().length > 0
+  redoCount.value = redoSome ? n - goodChars().length : 0
   finished.value = true
   if (!memory) {
     say(mistakes === 0 ? 'Perfect tracing! 太棒了！ Try 寫 from memory for more stars.' : 'Done! 完成了！ Now try 寫 from memory.')
@@ -165,7 +168,7 @@ async function finish(memory, mistakes, perChar) {
     say(earned === 3 ? 'Perfect from memory! 太棒了！ Perfect!'
       : earned === 2 ? `Great job! 很不錯！ Only ${mistakes} slip${mistakes > 1 ? 's' : ''}.`
         : 'You finished it! 再加油！ Try again for more stars.')
-    if (redoSome) msg.value += ' Tap ↺ Again to rewrite only the characters with slips. 按「↺ Again」只重寫有錯的字。'
+    if (redoSome) msg.value += ' Green ones stay. Tap ↺ Again under the boxes to write the yellow ones again. 綠色的字留著，按「↺ Again」再寫黃色的字。'
   }
   snd.fanfare()
   board.value?.burst(earned)
@@ -241,6 +244,15 @@ function maskWord(w) {
       <div class="writing">
         <div class="stage zh">{{ mode === 'watch' ? '看一看 · Watch' : mode === 'trace' ? '描一描 · Trace' : testOnly ? '測驗 · Test' : '寫一寫 · From memory' }}</div>
         <WordBoard ref="board" :key="targetKey" :chars="chars" :settings="settings" :loader="loader" />
+        <!-- Only once every character is written: keep going after a slip, there is another chance at the end. -->
+        <div v-if="finished && mode !== 'watch'" class="again-row">
+          <button class="pill again" :class="{ primary: redoCount > 0 }" @click="snd.tick(); board?.cancel(); setMode(mode, true)">
+            ↺ Again<template v-if="redoCount > 0"> · 再寫黃色的字</template>
+          </button>
+          <span v-if="redoCount > 0" class="again-note zh">
+            <i class="sw good"></i> 留著 kept · <i class="sw slip"></i> 再寫一次 write again
+          </span>
+        </div>
       </div>
 
       <section class="coach" aria-label="說明">
@@ -284,7 +296,7 @@ function maskWord(w) {
           </template>
         </div>
         <div class="row">
-          <button class="pill" @click="board?.cancel(); setMode(mode, true)">↺ Again</button>
+          <button class="pill" @click="board?.cancel(); setMode(mode)">↺ Start over</button>
           <button class="pill primary" @click="nextTarget">Next →</button>
         </div>
       </section>
@@ -331,6 +343,12 @@ button.word[aria-current=true] { outline: 3px solid var(--green) }
 .p.big { font-size: 18px; color: var(--ink) }
 .t { font-size: 16px }
 .ws { margin-left: auto }
+.again-row { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; justify-content: center; margin-top: 16px }
+.again { min-height: 56px; font-size: 20px; padding: 0 24px }
+.again-note { color: var(--soft); font-size: 15px; display: flex; align-items: center; gap: 6px }
+.sw { display: inline-block; width: 16px; height: 16px; border-radius: 4px }
+.sw.good { background: rgba(76, 175, 80, .35); border: 2px solid #3a9b4f }
+.sw.slip { background: rgba(255, 200, 0, .4); border: 2px solid #e0a800 }
 .hear { min-width: 56px; min-height: 56px; font-size: 26px; padding: 0; flex: none }
 .hear.small-hear { min-width: 44px; min-height: 44px; font-size: 20px }
 /* Left-handed: mirror the layout so the writing hand does not cover the coach panel. */

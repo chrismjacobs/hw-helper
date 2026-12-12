@@ -11,6 +11,7 @@ const props = defineProps({
   hint: { type: [Number, Boolean], default: 3 },
   loader: { type: Function, required: true }, // (char) => Promise<strokeData>
   state: { type: String, default: '' }, // '' | 'now' | 'wait'
+  result: { type: String, default: '' }, // '' | 'good' (no slips to fix: light green) | 'slip' (light yellow)
   multi: Boolean,
 })
 
@@ -61,7 +62,8 @@ defineExpose({ get writer() { return writer } })
 </script>
 
 <template>
-  <div ref="board" class="board" :class="[state, { multi }]" :style="{ width: size + 'px', height: size + 'px', background: colors.paper }">
+  <div ref="board" class="board" :class="[state, result, { multi }]" :style="{ width: size + 'px', height: size + 'px', background: colors.paper }">
+    <div class="tint" aria-hidden="true"></div>
     <svg class="grid" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
       <line x1="50" y1="0" x2="50" y2="100" stroke="var(--line)" stroke-dasharray="2 1.6" vector-effect="non-scaling-stroke" />
       <line x1="0" y1="50" x2="100" y2="50" stroke="var(--line)" stroke-dasharray="2 1.6" vector-effect="non-scaling-stroke" />
@@ -76,6 +78,12 @@ defineExpose({ get writer() { return writer } })
 .board.multi { border-width: 4px }
 .board.multi.wait { opacity: .55 }
 .board.multi.now { border-color: var(--stroke) }
+/* Result tint over the paper (translucent, so it works on dark paper too). */
+.tint { position: absolute; inset: 0; pointer-events: none; transition: background-color .3s }
+.board.good .tint { background: rgba(76, 175, 80, .2) }
+.board.slip .tint { background: rgba(255, 200, 0, .28) }
+.board.good { border-color: #3a9b4f }
+.board.slip { border-color: #e0a800 }
 .grid { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none }
 .host { position: relative }
 </style>

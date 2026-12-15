@@ -35,7 +35,8 @@ def template_out(t: QuestTaskTemplate) -> dict:
 
 def profile_out(p: QuestProfile) -> dict:
     return {"buddy": {"name": p.buddy_name, "color": p.buddy_color},
-            "display_path": f"/quest/display/{p.display_token}", "settings": p.settings or {}}
+            "display_path": f"/quest/display/{p.display_token}", "settings": p.settings or {},
+            "rings": p.rings or 0}
 
 
 def split_levels(chars: list, levels: int) -> list[list]:
@@ -165,10 +166,11 @@ def create_session(sid: int):
 
     with service._lock:
         old = service.current_session(st.id)
-        if old is not None:
-            service.append(old, "session_ended", source="system")
-            old.status = "ended"
-        sess = QuestSession(student_id=st.id, local_date=service.local_today(), tasks=tasks)
+        prof = service.profile_for(st)
+        if old is not None:  # left running: bank its rings, as if ended soon after the last action
+            service.end_session(old, prof, source="system", abandoned=True)
+        sess = QuestSession(student_id=st.id, local_date=service.local_today(), tasks=tasks,
+                            rings_start=prof.rings or 0)
         db.session.add(sess)
         db.session.flush()
         service.append(sess, "session_created", {"task_ids": [t.id for t in tasks]})

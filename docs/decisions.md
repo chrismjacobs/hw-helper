@@ -305,3 +305,24 @@ Newest last. See CLAUDE.md for the original brief.
 - Browsers stay silent until a page is tapped once. The display ignores taps, so it listens on the
   window and shows "🔇 Tap screen for sound" until audio is unlocked. The same tap retries the screen
   wake lock.
+
+## 2026-12-15 — Homework Quest: golden rings
+
+- The usual evening is now the default: Chinese vocab, 10 characters, one per level, 2 minutes a
+  level (Setup's first task and "+ Add task"; the seed template too). Fog default: full after 2 min.
+- **Rings for time saved.** Each level has a clock (minutes_per_level, from when the level began:
+  session start or the previous level/task). Passing it turns the time left into rings, 1 per 2 s
+  (`ring_secs`). Wall-clock time, so drifting also eats into the clock. Skipping a task earns none.
+- **Rings lost to fog.** While the fog is full, a ring is lost every 10 s (`ring_loss_s`), counted
+  from the moment it became full; back on task, the fog drops below full and the count starts over.
+  Never below 0.
+- All in `replay()` / `advance()` (Python) and `extrapolate.js` (JS), with shared vectors, so undo
+  and reloads stay exact. Rings are banked in `quest_profiles.rings` when a session ends; a session
+  starts from the bank (`quest_sessions.rings_start`). A session replaced without being ended is
+  banked as of 30 min after the parent's last action, so a forgotten session can't drain the bank.
+- Display: the bank sits at the top of the buddy panel (never under the fog); next to the title,
+  this level's pot (rings if passed now) and its clock. Passing a level plays the extra-life jingle
+  first (3.5 s), then counts the rings up with one `ring.mp3` per ring (at most 60 sounds, ≤ 5 s);
+  an undo during the jingle cancels the rings. A ring lost to fog plays
+  `ring.mp3` backwards and shakes the counter. The remote shows the bank, the pot and a full-fog
+  warning.

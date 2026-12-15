@@ -20,10 +20,10 @@ _display_seen: dict[int, int] = {}  # student_id -> last heartbeat (server ms)
 DISPLAY_LIVE_MS = 40_000
 
 SEED_TEMPLATES = [  # (name, icon, kind, levels, minutes per level)
+    ("Chinese vocab", "pen", "vocab", 10, 2),  # the usual: 10 characters, one a level, 2 minutes each
     ("Math textbook", "math", "time", 2, 10),
     ("Math worksheet", "math", "time", 2, 12),
     ("Chinese reading", "book", "time", 3, 10),
-    ("Chinese vocab", "pen", "vocab", 4, 8),
     ("Chinese word list", "list", "time", 2, 10),
 ]
 
@@ -77,15 +77,34 @@ def task_dicts(sess: QuestSession) -> list[dict]:
              "minutes_per_level": t.minutes_per_level, "level_chars": t.level_chars} for t in sess.tasks]
 
 
+def replay_session(sess: QuestSession, settings: dict | None, at_ms: int) -> dict:
+    return replay.replay(event_dicts(sess), task_dicts(sess), settings, at_ms, rings_start=sess.rings_start or 0)
+
+
+# A session that is replaced without being ended (left running) stops costing rings this long after
+# the parent's last action, so an abandoned session in full fog can't empty the collection overnight.
+ABANDONED_AFTER_MS = 30 * 60 * 1000
+
+
+def end_session(sess: QuestSession, prof: QuestProfile, source: str = "remote", abandoned: bool = False) -> None:
+    """End a session and bank its ring balance into the profile (caller commits)."""
+    t = now_ms()
+    if abandoned and sess.events:
+        t = min(t, max(e.ts_ms for e in sess.events) + ABANDONED_AFTER_MS)
+    prof.rings = replay_session(sess, prof.settings, t)["rings"]
+    append(sess, "session_ended", source=source)
+    sess.status, sess.ended_at = "ended", utcnow()
+
+
 def snapshot(student: Student) -> dict:
     prof = profile_for(student)
     sess = current_session(student.id)
     t = now_ms()
     if sess is None:
-        core = replay.replay([], [], prof.settings, t)
+        core = replay.replay([], [], prof.settings, t, rings_start=prof.rings or 0)
         core["status"] = "idle"
     else:
-        core = replay.replay(event_dicts(sess), task_dicts(sess), prof.settings, t)
+        core = replay_session(sess, prof.settings, t)
     seen = _display_seen.get(student.id)
     core.update({
         "session": {"id": sess.id} if sess else None,
@@ -115,7 +134,8 @@ def apply_action(student: Student, type_: str, payload: dict) -> dict:
         sess = current_session(student.id)
         if sess is None:
             raise ValueError("No homework session is running.")
-        state = replay.replay(event_dicts(sess), task_dicts(sess), profile_for(student).settings, now_ms())
+        prof = profile_for(student)
+        state = replay_session(sess, prof.settings, now_ms())
         if type_ == "session_started":
             if state["status"] != "setup":
                 raise ValueError("Homework has already started.")
@@ -144,8 +164,7 @@ def apply_action(student: Student, type_: str, payload: dict) -> dict:
                 raise ValueError("Nothing to undo.")
             append(sess, "undo", {"target_event_id": target})
         elif type_ == "session_ended":
-            append(sess, "session_ended")
-            sess.status, sess.ended_at = "ended", utcnow()
+            end_session(sess, prof)
         else:
             raise ValueError(f"Unknown action {type_!r}.")
         db.session.commit()

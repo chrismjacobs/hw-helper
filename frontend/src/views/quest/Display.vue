@@ -5,7 +5,8 @@ import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { api } from '../../api.js'
 import BuddySvg from '../../quest/BuddySvg.vue'
 import QuestIcon from '../../quest/QuestIcon.vue'
-import { valuesAt } from '../../quest/extrapolate.js'
+import RingIcon from '../../quest/RingIcon.vue'
+import { levelClockAt, valuesAt } from '../../quest/extrapolate.js'
 import { connectQuest, serverNow, setSnap } from '../../quest/live.js'
 import { NOTES } from '../../quest/strings.js'
 import { playSfx, preloadSfx, sfx, unlockSfx } from '../../lib/sfx.js'
@@ -17,7 +18,8 @@ const QUEST_W = W - 28 * 2 - 290 - 28 // width of the right column
 
 const live = connectQuest({ display_token: props.token })
 const badLink = ref(false)
-const vals = reactive({ fog: 0, earned: 0, shown: 0 })
+const vals = reactive({ fog: 0, earned: 0, shown: 0, rings: 0 })
+const clock = ref(null) // the current level's clock: { left_s, rings } (rings for passing it now)
 const scale = ref(1)
 const shift = reactive({ x: 0, y: 0 })
 const now = ref(Date.now())
@@ -31,25 +33,88 @@ const mode = computed(() => snap.value?.mode || 'idle')
 const status = computed(() => snap.value?.status || 'idle')
 const blank = computed(() => !snap.value || status.value === 'idle' || status.value === 'ended')
 
+// --- golden rings ---------------------------------------------------------------------------------
+// ringsShown is the counter on screen. It follows the balance (vals.rings), except that a level's
+// rings count up one by one with a ring sound each, and a ring lost to full fog plays it backwards.
+const ringsShown = ref(null)
+const ringFx = ref('') // 'gain' | 'loss' (a short pulse on the counter)
+const ringDelta = ref('') // "+42" / "−1" next to the counter
+let counting = null // the count-up timer while a level's rings wait for the jingle or come in
+const JINGLE_S = 3.5 // extra_life.mp3 plays first; the rings start when it ends
+
+function pulse(kind, text) {
+  ringFx.value = ''
+  ringDelta.value = ''
+  requestAnimationFrame(() => { ringFx.value = kind; ringDelta.value = text })
+}
+
+function countUp(from, n) {
+  clearInterval(counting)
+  const sounds = Math.min(n, 60) // a long level's haul still rings for at most a few seconds
+  const gap = Math.min(0.13, 5 / sounds) // seconds between ring sounds
+  for (let k = 0; k < sounds; k++) playSfx('ring', { volume: 0.55, at: k * gap })
+  pulse('gain', `+${n}`)
+  let k = 0
+  counting = setInterval(() => {
+    k += 1
+    ringsShown.value = from + Math.round((n * k) / sounds)
+    if (k >= sounds) { clearInterval(counting); counting = null }
+  }, gap * 1000)
+  return sounds * gap // seconds
+}
+
+function followRings() {
+  const target = vals.rings
+  if (ringsShown.value == null) { ringsShown.value = target; return }
+  if (counting || target === ringsShown.value) return
+  const c = live.snap?.celebrate
+  if (target > ringsShown.value && c && !seen.has(c.event_id)) return // the celebration counts these up
+  const lost = ringsShown.value - target
+  if (lost > 0 && lost <= 3 && vals.fog >= 1) {
+    for (let k = 0; k < lost; k++) playSfx('ring', { reverse: true, volume: 0.8, at: k * 0.35 })
+    pulse('loss', `−${lost}`)
+  }
+  ringsShown.value = target // anything else (an undo, a reload) just updates quietly
+}
+
 function tick() {
   now.value = Date.now()
   if (!live.snap) return
-  Object.assign(vals, valuesAt(live.snap, serverNow(live)))
+  const t = serverNow(live)
+  Object.assign(vals, valuesAt(live.snap, t))
+  clock.value = levelClockAt(live.snap, t)
+  followRings()
 }
+
+const clockText = computed(() => {
+  const s = Math.ceil(clock.value?.left_s ?? 0)
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
+})
 
 // Celebrations play once, and only when fresh (a reload doesn't replay an old one).
 watch(() => live.snap?.celebrate, (c) => {
   tick()
   if (!c || seen.has(c.event_id)) return
   seen.add(c.event_id)
-  if (serverNow(live) - c.ts_ms > 8000) return
+  if (serverNow(live) - c.ts_ms > 8000) { followRings(); return }
   celebrating.value = c
-  playSfx('extraLife') // every level, including the last one of a task or session
-  setTimeout(() => { if (celebrating.value === c) celebrating.value = null }, 6000)
+  // Every passed level: the extra-life jingle first, then the time left counts up as rings (if any).
+  playSfx('extraLife')
+  let took = 0
+  if (c.rings > 0) {
+    const from = ringsShown.value ?? 0
+    counting = setTimeout(() => { counting = null; took = countUp(from, c.rings) }, JINGLE_S * 1000)
+    took = JINGLE_S + Math.min(c.rings, 60) * Math.min(0.13, 5 / Math.min(c.rings, 60))
+  }
+  setTimeout(() => { if (celebrating.value === c) celebrating.value = null }, Math.max(6000, (took + 2) * 1000))
 })
 // An undo of the celebrated level stops the party.
 watch(() => live.snap?.celebrate?.event_id, (id) => {
-  if (celebrating.value && celebrating.value.event_id !== id) celebrating.value = null
+  if (celebrating.value && celebrating.value.event_id !== id) {
+    celebrating.value = null
+    clearTimeout(counting); clearInterval(counting); counting = null // no rings for an undone level
+    followRings()
+  }
 })
 
 // During a task (or session) celebration keep showing the finished task for a moment.
@@ -168,6 +233,7 @@ onMounted(async () => {
 })
 onBeforeUnmount(() => {
   timers.forEach(clearInterval)
+  clearInterval(counting)
   window.removeEventListener('resize', fit)
   window.removeEventListener('pointerdown', onTap)
   live.close()
@@ -180,11 +246,24 @@ onBeforeUnmount(() => {
     <div v-else class="stage" :style="{ transform: `translate(-50%, -50%) translate(${shift.x}px, ${shift.y}px) scale(${scale})` }">
       <div v-if="!blank" class="display" :class="{ 'is-off': isOff, 'is-recovering': recovering }">
         <aside class="buddy-panel">
+          <div class="ring-bank" :class="[ringFx, { lost: ringDelta.startsWith('−') }]" @animationend.self="ringFx = ''">
+            <RingIcon :size="30" />
+            <b>{{ ringsShown ?? 0 }}</b>
+            <span v-if="ringDelta" :key="ringDelta + ringFx" class="ring-delta" @animationend="ringDelta = ''">{{ ringDelta }}</span>
+          </div>
           <BuddySvg :pose="pose" :color="snap.buddy.color" :size="220" />
           <div class="buddy-note">{{ note }}</div>
         </aside>
         <main class="quest" :class="{ 'many-levels': blocks.length > 6 }">
-          <h1 class="task-title">{{ status === 'setup' ? 'Getting ready' : (allDone && !celebrating ? 'All done!' : shownTask?.name) }}</h1>
+          <div class="title-row">
+            <h1 class="task-title">{{ status === 'setup' ? 'Getting ready' : (allDone && !celebrating ? 'All done!' : shownTask?.name) }}</h1>
+            <!-- Rings for passing this level now: the time left on its clock, one ring per 2 s. -->
+            <div v-if="clock && !celebrating" class="pot" :class="{ empty: !clock.rings }">
+              <RingIcon :size="22" :dim="!clock.rings" />
+              <b>{{ clock.rings }}</b>
+              <span>{{ clockText }}</span>
+            </div>
+          </div>
           <div class="levels" :class="{ 'two-rows': blocks.length > 6 }"
                :style="{ gridTemplateColumns: `repeat(${levelCols}, 1fr)`, gap: levelGap + 'px' }">
             <div v-for="(b, i) in blocks" :key="`${shownTask.id}-${i}`" class="level" :class="b.state">
@@ -242,8 +321,30 @@ onBeforeUnmount(() => {
 .display::after { content: ''; position: absolute; inset: 0; border-radius: 24px; pointer-events: none;
   box-shadow: inset 0 0 0 3px var(--drift); opacity: 0; transition: opacity .6s ease; z-index: 2; }
 .display.is-off::after { opacity: 1; }
-.buddy-panel { width: 290px; flex-shrink: 0; background: var(--panel); border-radius: 24px;
+.buddy-panel { width: 290px; flex-shrink: 0; background: var(--panel); border-radius: 24px; position: relative;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; }
+
+/* Golden rings: the bank (top of the buddy panel, never under the fog) and this level's pot. */
+.ring-bank { position: absolute; top: 14px; left: 16px; display: flex; align-items: center; gap: 8px;
+  padding: 4px 14px 4px 8px; border-radius: 999px; background: rgba(245,196,81,.12); color: var(--gold); }
+.ring-bank b { font-size: 26px; font-weight: 900; font-variant-numeric: tabular-nums; }
+.ring-bank.gain { animation: ring-gain .5s ease; }
+.ring-bank.loss { animation: ring-loss .6s ease; }
+.ring-delta { position: absolute; left: 100%; margin-left: 6px; font-size: 20px; font-weight: 900; white-space: nowrap;
+  animation: ring-float 1.6s ease forwards; }
+.ring-bank.lost .ring-delta { color: var(--drift); }
+@keyframes ring-gain { 40% { transform: scale(1.15); background: rgba(245,196,81,.35); } }
+@keyframes ring-loss { 30% { transform: translateX(-4px); background: rgba(245,165,36,.35); }
+  60% { transform: translateX(4px); } }
+@keyframes ring-float { from { opacity: 1; transform: translateY(0); } to { opacity: 0; transform: translateY(-18px); } }
+
+.title-row { display: flex; align-items: center; gap: 16px; min-width: 0; }
+.title-row .task-title { flex: 1; min-width: 0; }
+.pot { flex-shrink: 0; display: flex; align-items: center; gap: 6px; padding: 6px 14px 6px 10px; border-radius: 999px;
+  background: rgba(245,196,81,.14); color: var(--gold); font-weight: 900; }
+.pot b { font-size: 24px; font-variant-numeric: tabular-nums; min-width: 1.6em; }
+.pot span { font-size: 16px; color: var(--text-3); font-variant-numeric: tabular-nums; }
+.pot.empty { background: var(--track); color: var(--text-4); }
 .buddy-note { font-size: 18px; font-weight: 700; color: var(--text-2); text-align: center; padding: 0 16px }
 .display.is-off .buddy-note { color: var(--drift-soft); }
 .quest { flex: 1; min-width: 0; position: relative;

@@ -5,6 +5,7 @@ import { reactive } from 'vue'
 
 const FILES = {
   extraLife: '/sounds/extra_life.mp3',
+  ring: '/sounds/ring.mp3', // Homework Quest: a golden ring collected (played backwards: one lost)
 }
 
 export const sfx = reactive({ ready: false, on: true })
@@ -48,7 +49,18 @@ export function unlockSfx() {
   s.start(0)
 }
 
-export async function playSfx(name, volume = 1) {
+const reversed = {} // name -> the effect's buffer played backwards (made once)
+function reverseOf(ac, name, buf) {
+  if (!reversed[name]) {
+    const r = ac.createBuffer(buf.numberOfChannels, buf.length, buf.sampleRate)
+    for (let c = 0; c < buf.numberOfChannels; c++) r.getChannelData(c).set(Array.from(buf.getChannelData(c)).reverse())
+    reversed[name] = r
+  }
+  return reversed[name]
+}
+
+// { volume, reverse, at }: at = seconds from now (for evenly spaced runs, e.g. one ring per coin).
+export async function playSfx(name, { volume = 1, reverse = false, at = 0 } = {}) {
   if (!sfx.on || !FILES[name]) return
   const ac = context()
   if (!ac) return
@@ -58,7 +70,7 @@ export async function playSfx(name, volume = 1) {
   const src = ac.createBufferSource()
   const gain = ac.createGain()
   gain.gain.value = volume
-  src.buffer = buf
+  src.buffer = reverse ? reverseOf(ac, name, buf) : buf
   src.connect(gain).connect(ac.destination)
-  src.start()
+  src.start(ac.currentTime + Math.max(0, at))
 }

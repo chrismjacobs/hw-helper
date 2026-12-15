@@ -23,6 +23,8 @@ class QuestProfile(db.Model):
     buddy_color: Mapped[str] = mapped_column(String(7), default="#4DA3FF")
     settings: Mapped[dict[str, Any]] = mapped_column(JSONType, default=dict)
     display_token: Mapped[str] = mapped_column(String(64), unique=True, default=new_token)
+    # Golden rings banked from finished sessions (a running session starts from this; see replay.py).
+    rings: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
 
 
@@ -50,6 +52,7 @@ class QuestSession(db.Model):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     started_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
     ended_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    rings_start: Mapped[int] = mapped_column(Integer, default=0, server_default="0")  # balance at creation
 
     tasks: Mapped[list["QuestSessionTask"]] = relationship(cascade="all, delete-orphan",
                                                            order_by="QuestSessionTask.position")

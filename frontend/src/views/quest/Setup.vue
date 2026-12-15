@@ -33,10 +33,10 @@ watch(displayUrl, async (url) => {
   qr.value = url ? await QRCode.toDataURL(url, { width: 280, margin: 1 }) : ''
 })
 
-// Fog speed: minutes off task until full fog (it clears 3x faster). Default 10.
+// Fog speed: minutes off task until full fog (it clears 3x faster). Default 2 (one vocab level).
 const fogMinutes = computed(() => {
   const rate = detail.value?.profile.settings?.fog_in_per_s
-  return rate ? Math.round(1 / (rate * 60)) : 10
+  return rate ? Math.round(1 / (rate * 60)) : 2
 })
 async function setFog(d) {
   const minutes = Math.max(1, Math.min(30, fogMinutes.value + d))
@@ -59,9 +59,13 @@ const isVocab = (t) => tplById(t.template_id)?.kind === 'vocab'
 
 // Vocab tasks: `count` characters this session; the set is optional and only lets the display show
 // the characters (its first `count`) instead of dots.
+// The usual evening: Chinese vocab, 10 characters, one per level, 2 minutes each.
+const VOCAB_DEFAULT = { count: 10, levels: 10, minutes_per_level: 2 }
+const defaultTemplate = () => templates.value.find((t) => t.kind === 'vocab') || templates.value[0]
 function newTask(tpl) {
+  if (tpl.kind === 'vocab') return { template_id: tpl.id, ...VOCAB_DEFAULT, set_id: null }
   return { template_id: tpl.id, levels: tpl.default_levels, minutes_per_level: tpl.default_minutes_per_level,
-           count: tpl.kind === 'vocab' ? 10 : null, set_id: null }
+           count: null, set_id: null }
 }
 function changeTemplate(t) {
   const fresh = newTask(tplById(t.template_id))
@@ -111,7 +115,7 @@ async function load(id) {
     if (t.set_id && !setById(t.set_id)) t.set_id = null
     if (isVocab(t) && !t.count) t.count = setById(t.set_id)?.chars.length || 10
   }
-  if (!tasks.value.length && templates.value.length) tasks.value = [newTask(templates.value[0])]
+  if (!tasks.value.length && templates.value.length) tasks.value = [newTask(defaultTemplate())]
 }
 
 async function saveBuddy() {
@@ -213,7 +217,7 @@ onMounted(async () => {
           </div>
           <p class="q-muted time-note">{{ timeNote(t) }}</p>
         </div>
-        <button class="add" :disabled="tasks.length >= 8" @click="tasks.push(newTask(templates[0]))">+ Add task</button>
+        <button class="add" :disabled="tasks.length >= 8" @click="tasks.push(newTask(defaultTemplate()))">+ Add task</button>
         <button class="primary" :disabled="saving || !tasks.length" @click="submit">Ready — go to the remote</button>
         <p v-if="error" class="q-error">{{ error }}</p>
 
@@ -241,7 +245,10 @@ onMounted(async () => {
             <button @click="setFog(1)">+</button>
           </div>
           <p class="q-muted">It clears 3× faster once he's back on task. Changes apply straight away, also to
-            homework that's running. Try 1–2 minutes to see the fog when testing.</p>
+            homework that's running.</p>
+          <p class="q-muted"><b>Golden rings:</b> passing a level turns the time left on its clock into rings
+            (1 ring per 2 seconds). Once the fog is full, a ring is lost every 10 seconds until he's back on
+            task. Rings carry over from evening to evening.</p>
         </section>
 
         <section class="q-card buddy">

@@ -27,6 +27,10 @@ def test_replay_vectors(vec):
     if "current_task_id" in exp1:
         assert s1["current_task_id"] == exp1["current_task_id"]
         assert {str(t["id"]): t["levels_done"] for t in s1["tasks"]} == exp1["levels_done"]
+    if "rings" in exp1:
+        assert s1["rings"] == exp1["rings"] and s1["full_s"] == pytest.approx(exp1["full_s"])
+    if "celebrate_rings" in exp1:
+        assert s1["celebrate"]["rings"] == exp1["celebrate_rings"]
 
     s2 = replay.replay(vec["events"], vec["tasks"], settings, vec["t2"])
     exp2 = vec["expect_t2"]
@@ -34,6 +38,30 @@ def test_replay_vectors(vec):
         assert s2[k] == pytest.approx(exp2[k]), k
     for k in ("focus_s", "drift_s"):
         assert s2["stats"][k] == pytest.approx(exp2[k]), k
+    if "rings" in exp2:
+        assert s2["rings"] == exp2["rings"]
+
+
+def test_rings_never_below_zero_and_back_on_task_stops_the_loss():
+    tasks = [{"id": 1, "levels": 2, "minutes_per_level": 1}]
+    s = {"fog_in_per_s": 0.1, "fog_out_per_s": 0.3}  # full after 10 s off task
+    ev = [{"id": 1, "ts_ms": 0, "type": "session_started", "payload": {}, "source": "remote"},
+          {"id": 2, "ts_ms": 0, "type": "mode_set", "payload": {"to": "off"}, "source": "remote"}]
+    assert replay.replay(ev, tasks, s, 10_000, rings_start=3)["rings"] == 3  # just full
+    assert replay.replay(ev, tasks, s, 29_999, rings_start=3)["rings"] == 2  # 19.999 s full: 1 lost
+    assert replay.replay(ev, tasks, s, 1_000_000, rings_start=3)["rings"] == 0  # never below 0
+    # Back on task at 25 s (1 lost); off again at 26 s: the fog is no longer full, so it starts over.
+    ev += [{"id": 3, "ts_ms": 25_000, "type": "mode_set", "payload": {"to": "on"}, "source": "remote"},
+           {"id": 4, "ts_ms": 26_000, "type": "mode_set", "payload": {"to": "off"}, "source": "remote"}]
+    st = replay.replay(ev, tasks, s, 26_000 + 3_000 + 9_000, rings_start=3)  # refills by 29 s, full 9 s
+    assert st["rings"] == 2 and st["full_s"] == pytest.approx(9)
+    # A level passed after its clock ran out earns nothing; undo takes the rings back.
+    ev2 = [ev[0], {"id": 5, "ts_ms": 90_000, "type": "level_done", "payload": {}, "source": "remote"}]
+    assert replay.replay(ev2, tasks, {}, 91_000, rings_start=4)["rings"] == 4
+    ev3 = [ev[0], {"id": 5, "ts_ms": 30_000, "type": "level_done", "payload": {}, "source": "remote"}]
+    assert replay.replay(ev3, tasks, {}, 31_000, rings_start=4)["rings"] == 19
+    ev3.append({"id": 6, "ts_ms": 32_000, "type": "undo", "payload": {"target_event_id": 5}, "source": "remote"})
+    assert replay.replay(ev3, tasks, {}, 33_000, rings_start=4)["rings"] == 4
 
 
 def test_fill_never_passes_cap_and_done_levels_never_drain():
@@ -112,6 +140,29 @@ def test_quest_flow(app, adult):
     assert other.get(f"/api/quest/students/{st['id']}").status_code == 404
 
 
+def test_rings_are_banked_between_sessions(app, adult):
+    st = _student(adult)
+    tpl = next(t for t in adult.get(f"/api/quest/students/{st['id']}").json["templates"] if t["kind"] == "vocab")
+    make = lambda: adult.post(f"/api/quest/students/{st['id']}/sessions", json={"tasks": [  # noqa: E731
+        {"template_id": tpl["id"], "levels": 3, "minutes_per_level": 2, "count": 3}]})
+    act = lambda t: adult.post(f"/api/quest/students/{st['id']}/actions", json={"type": t, "payload": {}})  # noqa: E731
+
+    assert make().json["snapshot"]["rings"] == 0
+    act("session_started")
+    s = act("level_done").json["snapshot"]  # straight away: ~120 s left -> ~60 rings
+    assert 58 <= s["celebrate"]["rings"] <= 60 and s["rings"] == s["celebrate"]["rings"]
+    assert s["level_clock"]["secs"] == 120 and s["level_clock"]["ring_secs"] == 2
+    won = s["rings"]
+    assert act("session_ended").json["snapshot"]["rings"] == won  # idle: the banked total
+    assert adult.get(f"/api/quest/students/{st['id']}").json["profile"]["rings"] == won
+    # The next session starts from the bank; replacing a running one banks it too.
+    assert make().json["snapshot"]["rings"] == won
+    act("session_started")
+    won2 = act("level_done").json["snapshot"]["rings"]
+    assert won2 > won
+    assert make().json["snapshot"]["rings"] == won2
+
+
 def test_fog_speed_setting(app, adult):
     st = _student(adult)
     url = f"/api/quest/students/{st['id']}/settings"
@@ -151,7 +202,7 @@ def test_socket_push(app, adult):
     st = _student(adult)
     d = adult.get(f"/api/quest/students/{st['id']}").json
     token = d["profile"]["display_path"].rsplit("/", 1)[1]
-    tpl = d["templates"][0]
+    tpl = next(t for t in d["templates"] if t["kind"] == "time")
 
     display = socketio.test_client(app, auth={"display_token": token})
     remote = socketio.test_client(app, flask_test_client=adult, auth={"student_id": st["id"]})

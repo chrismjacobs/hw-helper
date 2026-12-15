@@ -4,7 +4,8 @@ import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { get, post } from '../../api.js'
 import QuestIcon from '../../quest/QuestIcon.vue'
-import { valuesAt } from '../../quest/extrapolate.js'
+import { levelClockAt, valuesAt } from '../../quest/extrapolate.js'
+import RingIcon from '../../quest/RingIcon.vue'
 import { connectQuest, serverNow, setSnap } from '../../quest/live.js'
 import { REMOTE } from '../../quest/strings.js'
 import '../../quest/quest.css'
@@ -14,7 +15,12 @@ const router = useRouter()
 const students = ref([])
 const studentId = ref(null)
 const live = ref(null)
-const vals = reactive({ fog: 0, focus_s: 0, drift_s: 0 })
+const vals = reactive({ fog: 0, focus_s: 0, drift_s: 0, rings: 0 })
+const clock = ref(null) // this level: { left_s, rings for passing it now }
+const clockText = computed(() => {
+  const s = Math.ceil(clock.value?.left_s ?? 0)
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
+})
 const now = ref(Date.now())
 const busy = ref(false)
 const error = ref('')
@@ -42,7 +48,10 @@ const mins = (s) => Math.round(s / 60)
 
 function tick() {
   now.value = Date.now()
-  if (live.value?.snap) Object.assign(vals, valuesAt(live.value.snap, serverNow(live.value)))
+  if (!live.value?.snap) return
+  const t = serverNow(live.value)
+  Object.assign(vals, valuesAt(live.value.snap, t))
+  clock.value = levelClockAt(live.value.snap, t)
 }
 
 async function act(type, payload = {}) {
@@ -178,6 +187,11 @@ function pick(id) {
               <span class="hold" :style="{ width: hold * 100 + '%' }"></span><span>Hold to end</span>
             </button>
           </div>
+          <div class="rings">
+            <span class="bank"><RingIcon :size="20" /> {{ vals.rings }} rings</span>
+            <span v-if="clock">This level: <b>{{ clock.rings }}</b> if done now · {{ clockText }} left</span>
+            <span v-if="mode === 'off' && vals.fog >= 1" class="warn">Full fog: a ring lost every 10 s</span>
+          </div>
           <footer class="stats">Focused {{ mins(vals.focus_s) }} min · Drifted {{ mins(vals.drift_s) }} min · {{ focusPct }}% on task</footer>
         </template>
       </template>
@@ -237,6 +251,11 @@ function pick(id) {
 .small-btn.end { touch-action: none; user-select: none; -webkit-user-select: none }
 .small-btn .hold { position: absolute; inset: 0 auto 0 0; background: rgba(245,165,36,.35) }
 .small-btn span:last-child { position: relative }
+.rings { display: flex; justify-content: center; align-items: center; gap: 14px; flex-wrap: wrap;
+  color: var(--text-2); font-size: 14px; font-weight: 700 }
+.rings .bank { display: flex; align-items: center; gap: 6px; color: var(--gold); font-size: 16px; font-weight: 900 }
+.rings b { color: var(--gold) }
+.rings .warn { color: var(--drift) }
 .stats { text-align: center; color: var(--text-3); font-size: 14px; font-weight: 700 }
 .empty { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 16px; color: var(--text-2); text-align: center }
 .foot-links { display: flex; justify-content: center; gap: 20px; font-size: 14px }

@@ -21,7 +21,6 @@ const copied = ref(false)
 const WEEKDAY = new Date().toLocaleDateString('en-GB', { weekday: 'long' })
 
 const templates = computed(() => detail.value?.templates || [])
-const tplById = (id) => templates.value.find((t) => t.id === id)
 const setById = (id) => detail.value?.sets.find((s) => s.id === id)
 const displayUrl = computed(() => detail.value && location.origin + detail.value.profile.display_path)
 const running = computed(() => ['setup', 'active'].includes(detail.value?.snapshot.status))
@@ -45,62 +44,39 @@ async function setFog(d) {
   } catch (e) { error.value = e.message }
 }
 
-// Same split as the server: balanced groups in order (10 characters, 4 levels -> 3, 3, 2, 2).
-function split(chars, levels) {
-  const n = Math.max(1, Math.min(levels, chars.length))
-  const base = Math.floor(chars.length / n), extra = chars.length % n
-  const out = []
-  let i = 0
-  for (let k = 0; k < n; k++) { const size = base + (k < extra ? 1 : 0); out.push(chars.slice(i, i + size)); i += size }
-  return out
+// Each task is named by the parent ("L9 生字", "Math p.34"); the name goes into the ring log.
+// A 生字 set is optional: the display then shows its characters, one per level.
+const ICONS = ['pen', 'book', 'math', 'list', 'star']
+const MAX_LEVELS = 20
+// The usual evening: Chinese vocab, 10 words, one per level, 2 minutes each.
+const DEFAULT_TASK = { name: 'Chinese vocab', icon: 'pen', levels: 10, minutes_per_level: 2, set_id: null }
+const newTask = () => ({ ...DEFAULT_TASK })
+const recentKey = () => `quest-recent-${studentId.value}`
+const recent = ref([]) // last settings per task name, newest first: the name box suggests these
+function useRecent(t) {
+  const r = recent.value.find((x) => x.name.toLowerCase() === t.name.trim().toLowerCase())
+  if (r) Object.assign(t, { ...r, set_id: setById(r.set_id) ? r.set_id : null })
 }
-
-const isVocab = (t) => tplById(t.template_id)?.kind === 'vocab'
-
-// Vocab tasks: `count` characters this session; the set is optional and only lets the display show
-// the characters (its first `count`) instead of dots.
-// The usual evening: Chinese vocab, 10 characters, one per level, 2 minutes each.
-const VOCAB_DEFAULT = { count: 10, levels: 10, minutes_per_level: 2 }
-const defaultTemplate = () => templates.value.find((t) => t.kind === 'vocab') || templates.value[0]
-function newTask(tpl) {
-  if (tpl.kind === 'vocab') return { template_id: tpl.id, ...VOCAB_DEFAULT, set_id: null }
-  return { template_id: tpl.id, levels: tpl.default_levels, minutes_per_level: tpl.default_minutes_per_level,
-           count: null, set_id: null }
-}
-function changeTemplate(t) {
-  const fresh = newTask(tplById(t.template_id))
-  Object.assign(t, fresh)
+function nextIcon(t) { t.icon = ICONS[(ICONS.indexOf(t.icon) + 1) % ICONS.length] }
+function timeNote(t) { return `About ${t.levels * t.minutes_per_level} minutes in all` }
+// What the display shows per level: the set's characters, one each (● once the set runs out).
+function levelChars(t) {
+  const chars = setById(t.set_id)?.chars || []
+  return Array.from({ length: t.levels }, (_, k) => chars[k] || '●')
 }
 function changeSet(t) {
   const s = setById(t.set_id)
-  if (s) t.count = s.chars.length
-  t.levels = Math.min(t.levels, maxLevels(t))
-}
-function maxLevels(t) {
-  return isVocab(t) ? Math.max(1, Math.min(20, t.count || 1)) : 4
-}
-// "About 26 minutes in all", plus the time per character for vocab tasks.
-function timeNote(t) {
-  const levels = Math.min(t.levels, maxLevels(t))
-  const total = levels * t.minutes_per_level
-  let s = `About ${total} minutes in all`
-  if (isVocab(t) && t.count) {
-    const per = total / t.count
-    s += ` · about ${per >= 10 ? Math.round(per) : Math.round(per * 10) / 10} min per character`
-  }
-  return s
-}
-function groups(t) {
-  const chars = (setById(t.set_id)?.chars || []).slice(0, t.count)
-  while (chars.length < t.count) chars.push(null)
-  return split(chars, t.levels).map((g) => g.map((c) => c || '●').join(''))
+  if (s) t.levels = Math.max(1, Math.min(MAX_LEVELS, s.chars.length))
 }
 function step(t, key, d, lo, hi) { t[key] = Math.max(lo, Math.min(hi, t[key] + d)) }
-// With one character per level, levels follow the count.
-function stepCount(t, d) {
-  const oneEach = t.levels >= maxLevels(t)
-  step(t, 'count', d, 1, 60)
-  t.levels = oneEach ? maxLevels(t) : Math.min(t.levels, maxLevels(t))
+
+// Plans saved before tasks had names: {template_id, count, ...} -> {name, icon, levels, ...}.
+function fromOldPlan(t) {
+  if (t.name) return t
+  const tpl = templates.value.find((x) => x.id === t.template_id)
+  if (!tpl) return null
+  return { name: tpl.name, icon: tpl.icon, levels: Math.min(MAX_LEVELS, t.levels || 1),
+           minutes_per_level: t.minutes_per_level || 2, set_id: t.set_id || null }
 }
 
 async function load(id) {
@@ -110,12 +86,18 @@ async function load(id) {
   buddy.value = { ...detail.value.profile.buddy }
   let plan = []
   try { plan = JSON.parse(localStorage.getItem(planKey()) || '[]') } catch { /* ignore */ }
-  tasks.value = plan.filter((t) => tplById(t.template_id))
-  for (const t of tasks.value) { // plans saved before "characters this session" existed
-    if (t.set_id && !setById(t.set_id)) t.set_id = null
-    if (isVocab(t) && !t.count) t.count = setById(t.set_id)?.chars.length || 10
-  }
-  if (!tasks.value.length && templates.value.length) tasks.value = [newTask(defaultTemplate())]
+  try { recent.value = JSON.parse(localStorage.getItem(recentKey()) || '[]') } catch { recent.value = [] }
+  tasks.value = plan.map(fromOldPlan).filter(Boolean)
+  for (const t of tasks.value) if (t.set_id && !setById(t.set_id)) t.set_id = null
+  if (!tasks.value.length) tasks.value = [newTask()]
+}
+
+function remember() {
+  localStorage.setItem(planKey(), JSON.stringify(tasks.value))
+  const names = new Set(tasks.value.map((t) => t.name.trim().toLowerCase()))
+  recent.value = [...tasks.value.map((t) => ({ ...t, name: t.name.trim() })),
+                  ...recent.value.filter((r) => !names.has(r.name.toLowerCase()))].slice(0, 20)
+  localStorage.setItem(recentKey(), JSON.stringify(recent.value))
 }
 
 async function saveBuddy() {
@@ -136,13 +118,15 @@ async function newLink() {
 }
 
 async function submit() {
+  if (tasks.value.some((t) => !t.name.trim())) { error.value = 'Give each task a name.'; return }
   if (running.value && !confirm('Homework is already set up or running. Replace it with this list?')) return
   saving.value = true
   error.value = ''
   try {
-    const body = tasks.value.map((t) => ({ ...t, levels: Math.min(t.levels, maxLevels(t)) }))
+    const body = tasks.value.map((t) => ({ name: t.name.trim(), icon: t.icon, levels: t.levels,
+                                           minutes_per_level: t.minutes_per_level, set_id: t.set_id || undefined }))
     await post(`/quest/students/${studentId.value}/sessions`, { tasks: body })
-    localStorage.setItem(planKey(), JSON.stringify(tasks.value))
+    remember()
     router.push({ name: 'quest', query: { s: studentId.value } })
   } catch (e) {
     error.value = e.message
@@ -165,7 +149,10 @@ onMounted(async () => {
     <div class="wrap">
       <header class="top">
         <h1>{{ WEEKDAY }}'s homework</h1>
-        <router-link class="back" :to="{ name: 'quest', query: { s: studentId } }">Remote →</router-link>
+        <span class="top-links">
+          <router-link class="back" :to="{ name: 'quest-rings', query: { s: studentId } }">Rings</router-link>
+          <router-link class="back" :to="{ name: 'quest', query: { s: studentId } }">Remote →</router-link>
+        </span>
       </header>
       <p v-if="!students.length && !error" class="q-muted">No children yet: add one on the parent site first.</p>
       <div v-if="students.length > 1" class="kids">
@@ -176,34 +163,21 @@ onMounted(async () => {
       <template v-if="detail">
         <div v-for="(t, i) in tasks" :key="i" class="q-card">
           <div class="q-row">
-            <QuestIcon :name="tplById(t.template_id)?.icon" :size="22" class="ic" />
-            <select v-model="t.template_id" @change="changeTemplate(t)">
-              <option v-for="tpl in templates" :key="tpl.id" :value="tpl.id">{{ tpl.name }}</option>
-            </select>
+            <button class="icon-btn" :aria-label="`Icon: ${t.icon}. Tap to change`" title="Tap to change the icon"
+                    @click="nextIcon(t)"><QuestIcon :name="t.icon" :size="22" /></button>
+            <input v-model="t.name" class="zh" maxlength="60" placeholder="Task name, e.g. L9 生字"
+                   aria-label="Task name" :list="`recent-${i}`" @change="useRecent(t)" />
+            <datalist :id="`recent-${i}`">
+              <option v-for="r in recent" :key="r.name" :value="r.name" />
+            </datalist>
             <button class="x" aria-label="Remove task" @click="tasks.splice(i, 1)">×</button>
-          </div>
-          <div v-if="isVocab(t)" class="q-row steppers">
-            <div class="stepper">
-              <span>Characters this session</span>
-              <button @click="stepCount(t, -1)">−</button>
-              <b>{{ t.count }}</b>
-              <button @click="stepCount(t, 1)">+</button>
-            </div>
-          </div>
-          <div v-if="isVocab(t)" class="q-row">
-            <select v-model="t.set_id" class="zh" aria-label="生字 set (optional)" @change="changeSet(t)">
-              <option :value="null">No set: dots on the display</option>
-              <option v-for="s in detail.sets" :key="s.id" :value="s.id">Show characters: {{ s.unit ? `L${s.unit} ` : '' }}{{ s.title }}</option>
-            </select>
           </div>
           <div class="q-row steppers">
             <div class="stepper">
               <span>Levels</span>
-              <button @click="step(t, 'levels', -1, 1, maxLevels(t))">−</button>
-              <b>{{ Math.min(t.levels, maxLevels(t)) }}</b>
-              <button @click="step(t, 'levels', 1, 1, maxLevels(t))">+</button>
-              <button v-if="isVocab(t)" class="small one-each" :disabled="t.levels === maxLevels(t)"
-                      @click="t.levels = maxLevels(t)">1 per level</button>
+              <button @click="step(t, 'levels', -1, 1, MAX_LEVELS)">−</button>
+              <b>{{ t.levels }}</b>
+              <button @click="step(t, 'levels', 1, 1, MAX_LEVELS)">+</button>
             </div>
             <div class="stepper">
               <span>Minutes per level</span>
@@ -212,12 +186,18 @@ onMounted(async () => {
               <button @click="step(t, 'minutes_per_level', 1, 1, 60)">+</button>
             </div>
           </div>
-          <div v-if="isVocab(t)" class="groups zh">
-            <span v-for="(g, k) in groups(t)" :key="k">{{ g }}</span>
+          <div class="q-row">
+            <select v-model="t.set_id" class="zh" aria-label="生字 set (optional)" @change="changeSet(t)">
+              <option :value="null">No 生字 set (optional)</option>
+              <option v-for="s in detail.sets" :key="s.id" :value="s.id">Show characters: {{ s.unit ? `L${s.unit} ` : '' }}{{ s.title }}</option>
+            </select>
+          </div>
+          <div v-if="t.set_id" class="groups zh">
+            <span v-for="(c, k) in levelChars(t)" :key="k">{{ c }}</span>
           </div>
           <p class="q-muted time-note">{{ timeNote(t) }}</p>
         </div>
-        <button class="add" :disabled="tasks.length >= 8" @click="tasks.push(newTask(defaultTemplate()))">+ Add task</button>
+        <button class="add" :disabled="tasks.length >= 8" @click="tasks.push(newTask())">+ Add task</button>
         <button class="primary" :disabled="saving || !tasks.length" @click="submit">Ready — go to the remote</button>
         <p v-if="error" class="q-error">{{ error }}</p>
 
@@ -284,7 +264,9 @@ h2 { font-size: 18px; font-weight: 800; margin: 0 0 6px }
 .kid.on { background: var(--card); color: var(--text) }
 .q-card { background: var(--card); border: 1px solid var(--border); border-radius: 18px; padding: 14px; display: flex; flex-direction: column; gap: 10px }
 .q-row { display: flex; gap: 10px; align-items: center }
-.ic { color: var(--accent); flex-shrink: 0 }
+.icon-btn { width: 44px; height: 44px; flex-shrink: 0; border-radius: 12px; border: 1px solid var(--border);
+  background: transparent; color: var(--accent); display: grid; place-items: center }
+.top-links { display: flex; gap: 16px }
 select, input { flex: 1; min-height: 44px; border-radius: 12px; border: 1px solid var(--border); background: var(--bg-remote);
   color: var(--text); font: inherit; font-size: 16px; font-weight: 700; padding: 0 10px; min-width: 0 }
 .x { width: 44px; height: 44px; border-radius: 12px; border: 1px solid var(--border); background: transparent; color: var(--text-3); font-size: 22px }

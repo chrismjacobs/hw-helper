@@ -77,7 +77,8 @@ def test_full_flow(app, adult):
     b = kid.get("/api/bundle")
     assert b.status_code == 200
     bundle = b.json
-    assert len(bundle["sets"]) == 3 and bundle["decks"][0]["title"] == "月考"
+    n_seed = len(json.loads((ROOT / "seed" / "sets.json").read_text(encoding="utf-8"))["sets"])
+    assert len(bundle["sets"]) == n_seed and bundle["decks"][0]["title"] == "月考"
     assert bundle["strokes"]["國"]["strokes"], "stroke data must be self-hosted from hanzi-writer-data"
     assert all(bundle["strokes"].values()), [c for c, v in bundle["strokes"].items() if not v]
     assert bundle["notices"]["隨"].startswith("阝")

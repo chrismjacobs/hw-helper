@@ -810,6 +810,335 @@
      ]
     }
    ]
+  },
+  {
+   "title": "第十課 去農場玩",
+   "unit": 10,
+   "items": [
+    {
+     "char": "群",
+     "zhuyin": "ㄑㄩㄣˊ",
+     "meaning": "group, flock",
+     "sort": 0,
+     "words": [
+      {
+       "word": "成群",
+       "zhuyin": [
+        "ㄔㄥˊ",
+        "ㄑㄩㄣˊ"
+       ],
+       "meaning": "in flocks, in groups"
+      }
+     ]
+    },
+    {
+     "char": "靜",
+     "zhuyin": "ㄐㄧㄥˋ",
+     "meaning": "quiet, still",
+     "sort": 1,
+     "words": [
+      {
+       "word": "靜靜的",
+       "zhuyin": [
+        "ㄐㄧㄥˋ",
+        "ㄐㄧㄥˋ",
+        "˙ㄉㄜ"
+       ],
+       "meaning": "quietly"
+      }
+     ]
+    },
+    {
+     "char": "抬",
+     "zhuyin": "ㄊㄞˊ",
+     "meaning": "to lift, to raise",
+     "sort": 2,
+     "words": [
+      {
+       "word": "抬起頭",
+       "zhuyin": [
+        "ㄊㄞˊ",
+        "ㄑㄧˇ",
+        "ㄊㄡˊ"
+       ],
+       "meaning": "to lift your head"
+      }
+     ]
+    },
+    {
+     "char": "非",
+     "zhuyin": "ㄈㄟ",
+     "meaning": "not; wrong",
+     "sort": 3,
+     "words": [
+      {
+       "word": "非常",
+       "zhuyin": [
+        "ㄈㄟ",
+        "ㄔㄤˊ"
+       ],
+       "meaning": "very"
+      },
+      {
+       "word": "非常有趣",
+       "zhuyin": [
+        "ㄈㄟ",
+        "ㄔㄤˊ",
+        "ㄧㄡˇ",
+        "ㄑㄩˋ"
+       ],
+       "meaning": "very interesting, great fun"
+      }
+     ]
+    },
+    {
+     "char": "趣",
+     "zhuyin": "ㄑㄩˋ",
+     "meaning": "interest, fun",
+     "sort": 4,
+     "words": [
+      {
+       "word": "有趣",
+       "zhuyin": [
+        "ㄧㄡˇ",
+        "ㄑㄩˋ"
+       ],
+       "meaning": "interesting, fun"
+      }
+     ]
+    },
+    {
+     "char": "近",
+     "zhuyin": "ㄐㄧㄣˋ",
+     "meaning": "near, close",
+     "sort": 5,
+     "words": [
+      {
+       "word": "近看",
+       "zhuyin": [
+        "ㄐㄧㄣˋ",
+        "ㄎㄢˋ"
+       ],
+       "meaning": "seen up close"
+      }
+     ]
+    },
+    {
+     "char": "堆",
+     "zhuyin": "ㄉㄨㄟ",
+     "meaning": "pile, heap",
+     "sort": 6,
+     "words": [
+      {
+       "word": "一堆堆",
+       "zhuyin": [
+        "ㄧˋ",
+        "ㄉㄨㄟ",
+        "ㄉㄨㄟ"
+       ],
+       "meaning": "piles and piles"
+      }
+     ]
+    },
+    {
+     "char": "棉",
+     "zhuyin": "ㄇㄧㄢˊ",
+     "meaning": "cotton",
+     "sort": 7,
+     "words": [
+      {
+       "word": "棉花",
+       "zhuyin": [
+        "ㄇㄧㄢˊ",
+        "ㄏㄨㄚ"
+       ],
+       "meaning": "cotton"
+      }
+     ]
+    },
+    {
+     "char": "遠",
+     "zhuyin": "ㄩㄢˇ",
+     "meaning": "far",
+     "sort": 8,
+     "words": [
+      {
+       "word": "遠看",
+       "zhuyin": [
+        "ㄩㄢˇ",
+        "ㄎㄢˋ"
+       ],
+       "meaning": "seen from far away"
+      }
+     ]
+    },
+    {
+     "char": "景",
+     "zhuyin": "ㄐㄧㄥˇ",
+     "meaning": "view, scenery",
+     "sort": 9,
+     "words": [
+      {
+       "word": "風景畫",
+       "zhuyin": [
+        "ㄈㄥ",
+        "ㄐㄧㄥˇ",
+        "ㄏㄨㄚˋ"
+       ],
+       "meaning": "landscape painting"
+      },
+      {
+       "word": "景色",
+       "zhuyin": [
+        "ㄐㄧㄥˇ",
+        "ㄙㄜˋ"
+       ],
+       "meaning": "scenery, view"
+      }
+     ]
+    },
+    {
+     "char": "忽",
+     "zhuyin": "ㄏㄨ",
+     "meaning": "suddenly",
+     "sort": 10,
+     "words": [
+      {
+       "word": "忽然",
+       "zhuyin": [
+        "ㄏㄨ",
+        "ㄖㄢˊ"
+       ],
+       "meaning": "suddenly"
+      }
+     ]
+    },
+    {
+     "char": "聽",
+     "zhuyin": "ㄊㄧㄥ",
+     "meaning": "to listen, to hear",
+     "sort": 11,
+     "words": [
+      {
+       "word": "聽見",
+       "zhuyin": [
+        "ㄊㄧㄥ",
+        "ㄐㄧㄢˋ"
+       ],
+       "meaning": "to hear"
+      }
+     ]
+    },
+    {
+     "char": "揮",
+     "zhuyin": "ㄏㄨㄟ",
+     "meaning": "to wave",
+     "sort": 12,
+     "words": [
+      {
+       "word": "揮手",
+       "zhuyin": [
+        "ㄏㄨㄟ",
+        "ㄕㄡˇ"
+       ],
+       "meaning": "to wave your hand"
+      },
+      {
+       "word": "揮揮手",
+       "zhuyin": [
+        "ㄏㄨㄟ",
+        "ㄏㄨㄟ",
+        "ㄕㄡˇ"
+       ],
+       "meaning": "to give a wave"
+      }
+     ]
+    },
+    {
+     "char": "慢",
+     "zhuyin": "ㄇㄢˋ",
+     "meaning": "slow",
+     "sort": 13,
+     "words": [
+      {
+       "word": "慢慢",
+       "zhuyin": [
+        "ㄇㄢˋ",
+        "ㄇㄢˋ"
+       ],
+       "meaning": "slowly"
+      }
+     ]
+    },
+    {
+     "char": "依",
+     "zhuyin": "ㄧ",
+     "meaning": "to depend on; to cling to",
+     "sort": 14,
+     "words": [
+      {
+       "word": "依依不捨",
+       "zhuyin": [
+        "ㄧ",
+        "ㄧ",
+        "ㄅㄨˋ",
+        "ㄕㄜˇ"
+       ],
+       "meaning": "sad to say goodbye"
+      }
+     ]
+    },
+    {
+     "char": "捨",
+     "zhuyin": "ㄕㄜˇ",
+     "meaning": "to give up, to part with",
+     "sort": 15,
+     "words": [
+      {
+       "word": "依依不捨",
+       "zhuyin": [
+        "ㄧ",
+        "ㄧ",
+        "ㄅㄨˋ",
+        "ㄕㄜˇ"
+       ],
+       "meaning": "sad to say goodbye"
+      }
+     ]
+    },
+    {
+     "char": "放",
+     "zhuyin": "ㄈㄤˋ",
+     "meaning": "to put; to let go",
+     "sort": 16,
+     "words": [
+      {
+       "word": "放假",
+       "zhuyin": [
+        "ㄈㄤˋ",
+        "ㄐㄧㄚˋ"
+       ],
+       "meaning": "to have a holiday"
+      }
+     ]
+    },
+    {
+     "char": "假",
+     "zhuyin": "ㄐㄧㄚˋ",
+     "meaning": "holiday, time off",
+     "sort": 17,
+     "words": [
+      {
+       "word": "放假",
+       "zhuyin": [
+        "ㄈㄤˋ",
+        "ㄐㄧㄚˋ"
+       ],
+       "meaning": "to have a holiday"
+      }
+     ]
+    }
+   ]
   }
  ],
  "notes": [

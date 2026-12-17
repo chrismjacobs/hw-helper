@@ -326,3 +326,37 @@ Newest last. See CLAUDE.md for the original brief.
   an undo during the jingle cancels the rings. A ring lost to fog plays
   `ring.mp3` backwards and shakes the counter. The remote shows the bank, the pot and a full-fog
   warning.
+
+## 2026-12-17 — 第十課 去農場玩: set, 課文 and English story
+
+- **New seed set "第十課 去農場玩"** (unit 10), built like 第九課: the 18 生字 from 我會寫的字 (p.98)
+  in card order, with the words the lesson text highlights. Single highlighted characters are
+  extended to the surrounding words (抬 → 抬起頭). A second word is added where the text has one
+  (景色, 揮揮手, 非常有趣). Readings follow the textbook: 和 ㄏㄢˋ (和我, 和小羊), 一堆堆/一隻/一起/一天
+  ㄧˋ, 不捨 ㄅㄨˋ, 招呼 ㄏㄨ (not neutral).
+- **課文** in `seed/private/readings.json` (git-ignored). The book prints the lamb's cry as zhuyin
+  letters (ㄇㄧㄝ ×3), not 咩, so the text keeps those letters with no zhuyin over them. Check
+  the read-aloud clip for that paragraph before recording.
+- **English story** "Unit 10 A Day at the Farm" in `seed/private/english.json`: one spelling word
+  per 生字 (10 core, 8 challenge). The 依依不捨 and 放假 pairs share one idea (leave/goodbye,
+  free/holiday). The story uses forms `isFormOf` recognises (heard, waved, lifted, piles). Paragraph 1
+  has no spelling word, as in the Chinese.
+- **Taiwan notices for 近 and 遠:** the textbook writes 辶 as 4 strokes and the stroke data has 3
+  (the card totals are 8 and 14, the data 7 and 13). They were added to `TAIWAN_NOTICES`, which
+  `flask seed` creates.
+
+## Homework Quest: named tasks and the ring log
+
+- **Tasks are named by the parent** ("L9 生字", "Math p.34") instead of picked from templates. The name box
+  suggests recent names (localStorage, per child) and restores their levels, minutes, icon and set.
+  Tapping the icon cycles through pen/book/math/list/star. A 生字 set is optional and shows one character
+  per level on the display (dots once the set runs out). All tasks allow up to 20 levels. The old
+  `template_id`/`count` request still works, so pages already open keep working.
+- **Ring log** (`/quest/rings`, linked from Setup and the Remote): running total at the top, then newest
+  first: one row per task worked on (levels passed, average time per level = time between level
+  passes, rings won), one row per session for rings lost to fog, one row per reward.
+- **Using rings** (`quest_ring_uses`: amount, note) can't take the total below zero. During homework it
+  is also a `rings_used` event in the session, so the replayed balance (display, remote) drops at once.
+  Otherwise it comes straight off the bank.
+- `quest_sessions.rings_end` saves the balance when a session ends, so fog losses can be worked out:
+  start + won − used − end.

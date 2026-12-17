@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import threading
 import time
-from datetime import datetime
+from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 
 from flask import current_app
@@ -11,7 +11,7 @@ from flask import current_app
 from ..extensions import db, socketio
 from ..models import Student, utcnow
 from . import replay
-from .models import QuestEvent, QuestProfile, QuestSession, QuestTaskTemplate
+from .models import QuestEvent, QuestProfile, QuestRingUse, QuestSession, QuestTaskTemplate
 
 # One gunicorn worker (Socket.IO without a message queue), so an in-process lock is enough to keep
 # appends for a session in order, and presence can live in memory.
@@ -91,9 +91,75 @@ def end_session(sess: QuestSession, prof: QuestProfile, source: str = "remote", 
     t = now_ms()
     if abandoned and sess.events:
         t = min(t, max(e.ts_ms for e in sess.events) + ABANDONED_AFTER_MS)
-    prof.rings = replay_session(sess, prof.settings, t)["rings"]
+    prof.rings = sess.rings_end = replay_session(sess, prof.settings, t)["rings"]
     append(sess, "session_ended", source=source)
     sess.status, sess.ended_at = "ended", utcnow()
+
+
+def use_rings(student: Student, amount: int, note: str) -> dict:
+    """Take rings off the total for a reward. During a session it's an event in the log (the
+    replayed balance drops at once); otherwise it comes straight off the bank. Returns the snapshot."""
+    with _lock:
+        prof = profile_for(student)
+        sess = current_session(student.id)
+        balance = replay_session(sess, prof.settings, now_ms())["rings"] if sess else (prof.rings or 0)
+        if amount > balance:
+            raise ValueError(f"Only {balance} rings to use.")
+        if sess is not None:
+            append(sess, "rings_used", {"amount": amount, "note": note})
+        else:
+            prof.rings = balance - amount
+        db.session.add(QuestRingUse(student_id=student.id, amount=amount, note=note,
+                                    session_id=sess.id if sess else None))
+        db.session.commit()
+        if sess is not None:
+            db.session.expire(sess)
+    return broadcast(student)
+
+
+def _ms(dt) -> int:
+    if dt is None:
+        return 0
+    if dt.tzinfo is None:  # SQLite hands back naive datetimes; they were stored as UTC
+        dt = dt.replace(tzinfo=timezone.utc)
+    return int(dt.timestamp() * 1000)
+
+
+def ring_log(student: Student, limit: int = 60) -> dict:
+    """Newest first: a row per task worked on (levels passed, average time a level, rings won), a row
+    per session for rings lost to fog, and a row per use of rings. Plus the current total."""
+    prof = profile_for(student)
+    t = now_ms()
+    rows = []
+    sessions = (QuestSession.query.filter_by(student_id=student.id)
+                .order_by(QuestSession.id.desc()).limit(limit).all())
+    for sess in sessions:
+        evs = event_dicts(sess)
+        start = next((e["ts_ms"] for e in evs if e["type"] == "session_started"), None)
+        if start is None:
+            continue  # set up but never started
+        st = replay_session(sess, prof.settings, t)
+        end = sess.rings_end if sess.status == "ended" and sess.rings_end is not None else st["rings"]
+        won = 0
+        for k, task in enumerate(st["tasks"]):
+            won += task["rings"]
+            if task["levels_done"]:
+                rows.append({"kind": "task", "ts_ms": start + k, "date": sess.local_date.isoformat(),
+                             "name": task["name"], "icon": task["icon"], "levels": task["levels_done"],
+                             "levels_planned": task["levels"], "avg_level_s": task["time_s"] / task["levels_done"],
+                             "rings": task["rings"], "live": sess.status != "ended"})
+        lost = (sess.rings_start or 0) + won - st["rings_used"] - end
+        if lost > 0:
+            rows.append({"kind": "fog", "ts_ms": start + len(st["tasks"]), "date": sess.local_date.isoformat(),
+                         "rings": -lost, "live": sess.status != "ended"})
+    for u in (QuestRingUse.query.filter_by(student_id=student.id)
+              .order_by(QuestRingUse.id.desc()).limit(limit).all()):
+        rows.append({"kind": "use", "ts_ms": _ms(u.created_at), "date": u.created_at.date().isoformat(),
+                     "note": u.note, "rings": -u.amount})
+    rows.sort(key=lambda r: r["ts_ms"], reverse=True)
+    cur = current_session(student.id)
+    total = replay_session(cur, prof.settings, t)["rings"] if cur else (prof.rings or 0)
+    return {"total": total, "entries": rows}
 
 
 def snapshot(student: Student) -> dict:

@@ -30,6 +30,7 @@ const routes = [
   // Homework Quest: parent remote + setup (adult login), and the desk display (its link is the key).
   { path: '/quest', name: 'quest', component: () => import('./views/quest/Remote.vue'), meta: { adult: true } },
   { path: '/quest/setup', name: 'quest-setup', component: () => import('./views/quest/Setup.vue'), meta: { adult: true } },
+  { path: '/quest/rings', name: 'quest-rings', component: () => import('./views/quest/Rings.vue'), meta: { adult: true } },
   { path: '/quest/display/:token', name: 'quest-display', component: () => import('./views/quest/Display.vue'), props: true },
   // Unknown address: look for a newer app version first (see NotFound.vue), don't redirect it away.
   { path: '/:pathMatch(.*)*', name: 'not-found', component: () => import('./views/NotFound.vue') },

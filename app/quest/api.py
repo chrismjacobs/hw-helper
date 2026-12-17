@@ -17,8 +17,9 @@ bp = Blueprint("quest", __name__)
 BUDDY_COLORS = ["#4DA3FF", "#3CC6B0", "#9B8CFF", "#FF8A5B", "#F5C451", "#FF6FA8"]
 MAX_TASKS = 8
 MAX_CHARS = 60  # characters in one vocab task
-MAX_LEVELS = 4  # time tasks
-MAX_VOCAB_LEVELS = 20  # vocab tasks can go down to one character per level
+MAX_LEVELS = 20  # e.g. one word per level
+TASK_ICONS = ["pen", "book", "math", "list", "star"]  # QuestIcon names a task can have on the map
+MAX_RING_USE = 100_000
 
 
 def own_student(sid: int) -> Student:
@@ -128,10 +129,12 @@ def reset_display_link(sid: int):
 @bp.post("/quest/students/<int:sid>/sessions")
 @adult_required
 def create_session(sid: int):
-    """Tonight's homework: {tasks: [{template_id, levels, minutes_per_level, count?, set_id?}]}.
-    Vocab tasks need `count` (characters this session) and/or a 生字 set. Without a set the levels
-    hold placeholders (null), which the display draws as dots; with one, the set's first `count`
-    characters are shown. Any unfinished session for this student is ended first."""
+    """Tonight's homework: {tasks: [{name, icon?, levels, minutes_per_level, set_id?}]}.
+    Each task is named by the parent (e.g. "L9 生字", "Math p.34"). With a 生字 set, the display shows
+    its characters one per level (the first `levels`; dots if the set is shorter).
+    Older clients send {template_id, count?} instead of a name: a template's name and icon are used,
+    and a vocab template needs `count` (characters) and/or a set, split over the levels.
+    Any unfinished session for this student is ended first."""
     st = own_student(sid)
     me = current_adult()
     raw = body().get("tasks")
@@ -140,25 +143,34 @@ def create_session(sid: int):
     templates = {t.id: t for t in service.templates_for(me.id)}
     tasks = []
     for pos, r in enumerate(raw):
-        if not isinstance(r, dict) or r.get("template_id") not in templates:
-            abort(400, "Pick a task from the list.")
-        tpl = templates[r["template_id"]]
-        max_levels = MAX_VOCAB_LEVELS if tpl.kind == "vocab" else MAX_LEVELS
-        levels = _int(r.get("levels"), 1, max_levels, "Levels")
+        if not isinstance(r, dict):
+            abort(400, "Each task needs a name.")
+        tpl = templates.get(r.get("template_id"))
+        named = str(r.get("name") or "").strip()[:60]
+        name = named or (tpl.name if tpl else "")
+        if not name:
+            abort(400, "Give each task a name.")
+        icon = r.get("icon") if r.get("icon") in TASK_ICONS else (tpl.icon if tpl else TASK_ICONS[pos % len(TASK_ICONS)])
+        levels = _int(r.get("levels"), 1, MAX_LEVELS, "Levels")
         minutes = _int(r.get("minutes_per_level"), 1, 60, "Minutes per level")
-        task = QuestSessionTask(template_id=tpl.id, name=tpl.name, icon=tpl.icon, kind=tpl.kind,
+        task = QuestSessionTask(template_id=tpl.id if tpl else None, name=name, icon=icon, kind="time",
                                 position=pos, levels=levels, minutes_per_level=minutes)
-        if tpl.kind == "vocab":
+        legacy_vocab = tpl is not None and tpl.kind == "vocab" and not named
+        if r.get("set_id") or r.get("count") is not None or legacy_vocab:
+            task.kind = "vocab"
             chars: list = []
             if r.get("set_id"):
                 vs = db.session.get(VocabSet, r["set_id"])
                 if vs is None or vs.owner_id != me.id or vs.lang != "zh" or not vs.items:
-                    abort(400, f"That 生字 set can't be used for {tpl.name}.")
+                    abort(400, f"That 生字 set can't be used for {name}.")
                 task.set_id = vs.id
                 chars = [i.char for i in vs.items]
-            if r.get("count") is None and not chars:
-                abort(400, f"Say how many characters for {tpl.name}.")
-            count = _int(r.get("count", len(chars)), 1, MAX_CHARS, "Characters this session")
+            count = r.get("count")
+            if count is None:
+                if legacy_vocab and not chars:
+                    abort(400, f"Say how many characters for {name}.")
+                count = len(chars) if legacy_vocab else levels  # named: one character per level
+            count = _int(count, 1, MAX_CHARS, "Characters this session")
             chars = (chars + [None] * count)[:count]
             task.level_chars = split_levels(chars, levels)
             task.levels = len(task.level_chars)
@@ -176,6 +188,28 @@ def create_session(sid: int):
         service.append(sess, "session_created", {"task_ids": [t.id for t in tasks]})
         db.session.commit()
     return jsonify(snapshot=service.broadcast(st)), 201
+
+
+@bp.get("/quest/students/<int:sid>/rings")
+@adult_required
+def ring_log(sid: int):
+    """{total, entries}: the ring log, newest first (see service.ring_log)."""
+    return jsonify(service.ring_log(own_student(sid)))
+
+
+@bp.post("/quest/students/<int:sid>/rings/use")
+@adult_required
+def use_rings(sid: int):
+    """{amount, note}: take rings off the total in exchange for a reward."""
+    st = own_student(sid)
+    data = body()
+    amount = _int(data.get("amount"), 1, MAX_RING_USE, "Rings to use")
+    note = text(data, "note", 80, required=True)
+    try:
+        service.use_rings(st, amount, note)
+    except ValueError as e:
+        abort(409, str(e))
+    return jsonify(service.ring_log(st))
 
 
 @bp.post("/quest/students/<int:sid>/actions")

@@ -20,6 +20,8 @@ TAIWAN_NOTICES = {
     "隨": "左邊的「阝」在臺灣寫三畫（這裡的筆順資料是兩畫）。Left 阝 is 3 strokes in Taiwan (2 in this data). Follow the textbook.",
     "著": "上面的「艹」在臺灣寫四畫（這裡是三畫）。The grass radical is 4 strokes in Taiwan (3 in this data). Follow the textbook.",
     "成": "「成」的筆順在臺灣可能不同，請以課本為準。Stroke order for 成 may differ in Taiwan. Follow the textbook.",
+    "近": "「辶」在臺灣寫四畫（這裡的筆順資料是三畫）。辶 is 4 strokes in Taiwan (3 in this data). Follow the textbook.",
+    "遠": "「辶」在臺灣寫四畫（這裡的筆順資料是三畫）。辶 is 4 strokes in Taiwan (3 in this data). Follow the textbook.",
 }
 
 

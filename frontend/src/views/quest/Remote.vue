@@ -199,6 +199,7 @@ function pick(id) {
       <p v-if="error" class="q-error">{{ error }}</p>
       <nav class="foot-links">
         <router-link :to="{ name: 'quest-setup', query: { s: studentId } }">Setup</router-link>
+        <router-link :to="{ name: 'quest-rings', query: { s: studentId } }">Rings</router-link>
         <router-link to="/admin">Parent site</router-link>
       </nav>
     </div>

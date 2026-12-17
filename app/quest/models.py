@@ -53,6 +53,7 @@ class QuestSession(db.Model):
     started_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
     ended_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
     rings_start: Mapped[int] = mapped_column(Integer, default=0, server_default="0")  # balance at creation
+    rings_end: Mapped[Optional[int]] = mapped_column(Integer)  # balance banked when it ended
 
     tasks: Mapped[list["QuestSessionTask"]] = relationship(cascade="all, delete-orphan",
                                                            order_by="QuestSessionTask.position")
@@ -75,6 +76,17 @@ class QuestSessionTask(db.Model):
     # vocab tasks: one list per level, e.g. [["國", "赤", "定"], ["前", "後"]]. null stands for a
     # character when no set was picked (the display draws a dot).
     level_chars: Mapped[Optional[list[list[str]]]] = mapped_column(JSONType)
+
+
+class QuestRingUse(db.Model):
+    """Rings a parent took off the total in exchange for something (the "Use rings" button)."""
+    __tablename__ = "quest_ring_uses"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    student_id: Mapped[int] = mapped_column(ForeignKey("students.id", ondelete="CASCADE"), index=True)
+    amount: Mapped[int] = mapped_column(Integer)
+    note: Mapped[str] = mapped_column(String(80))
+    session_id: Mapped[Optional[int]] = mapped_column(ForeignKey("quest_sessions.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
 class QuestEvent(db.Model):

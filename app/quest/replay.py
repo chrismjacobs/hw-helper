@@ -97,13 +97,15 @@ def replay(events: list[dict], tasks: list[dict], settings: dict | None, now_ms:
     rings_start: the ring balance when the session was created."""
     s = merged_settings(settings)
     skip = undone_ids(events)
-    ts = [dict(t, state="waiting", levels_done=0) for t in tasks]
+    # time_s: wall time of the levels passed (for the log's average per level); rings: won on this task.
+    ts = [dict(t, state="waiting", levels_done=0, time_s=0.0, rings=0) for t in tasks]
     status, mode, cur = "setup", "idle", None
     v = {"fog": 0.0, "earned": 0.0, "focus_s": 0.0, "drift_s": 0.0, "rings": int(rings_start), "full_s": 0.0}
     t_prev: int | None = None
     mode_since = None
     celebrate = None
     level_start: int | None = None  # when the current level's clock started
+    used = 0  # rings exchanged during the session
 
     def rates() -> dict:
         mpl = ts[cur]["minutes_per_level"] if cur is not None else 0
@@ -148,9 +150,13 @@ def replay(events: list[dict], tasks: list[dict], settings: dict | None, now_ms:
             v["earned"] = 0.0
             gained = level_rings(e["ts_ms"]) if typ == "level_done" else 0
             v["rings"] += gained
-            level_start = e["ts_ms"]  # the next level's clock starts now
             if typ == "level_done":
                 t["levels_done"] += 1
+                t["rings"] += gained
+                if level_start is not None:
+                    t["time_s"] += (e["ts_ms"] - level_start) / 1000
+            level_start = e["ts_ms"]  # the next level's clock starts now
+            if typ == "level_done":
                 finished = t["levels_done"] >= t["levels"]
                 kind = "task" if finished else "level"
             else:
@@ -164,6 +170,11 @@ def replay(events: list[dict], tasks: list[dict], settings: dict | None, now_ms:
             if kind:
                 celebrate = {"kind": kind, "event_id": e["id"], "ts_ms": e["ts_ms"], "task_id": t["id"],
                              "level": t["levels_done"], "rings": gained}
+        elif typ == "rings_used":  # the parent exchanged rings for a reward during the session
+            amount = p.get("amount")
+            if isinstance(amount, int) and amount > 0:
+                v["rings"] = max(0, v["rings"] - amount)
+                used += amount
         elif typ == "session_ended" and status != "ended":
             status, mode, mode_since = "ended", "ended", e["ts_ms"]
 
@@ -186,6 +197,7 @@ def replay(events: list[dict], tasks: list[dict], settings: dict | None, now_ms:
         "stats": {"focus_s": v["focus_s"], "drift_s": v["drift_s"]},
         "can_undo": status == "active" and undo_target(events) is not None,
         "rings": v["rings"],
+        "rings_used": used,
         "full_s": v["full_s"],
         # The current level's clock: rings for passing it now = floor(time left / ring_secs).
         "level_clock": ({"started_ms": level_start, "secs": ts[cur]["minutes_per_level"] * 60,

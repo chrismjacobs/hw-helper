@@ -190,12 +190,58 @@ def test_vocab_task_by_count(app, adult):
     chars = make(count=5, set_id=set_ids[0]).json["snapshot"]["tasks"][0]["level_chars"]
     assert sum(chars, []) == ["國", "赤", "定", "涼", "宮"]
     assert make(count=0).status_code == 400
-    # One character per level, up to 20 levels for vocab; time tasks stay at 4 at most.
+    # One character per level, up to 20 levels.
     assert make(levels=13, count=13).json["snapshot"]["tasks"][0]["levels"] == 13
     assert make(levels=21, count=21).status_code == 400
-    time_tpl = next(t for t in adult.get(f"/api/quest/students/{st['id']}").json["templates"] if t["kind"] == "time")
-    assert adult.post(f"/api/quest/students/{st['id']}/sessions", json={"tasks": [
-        {"template_id": time_tpl["id"], "levels": 5, "minutes_per_level": 5}]}).status_code == 400
+
+
+def test_named_tasks(app, adult):
+    set_ids = seed_sets(adult)
+    st = _student(adult)
+    url = f"/api/quest/students/{st['id']}/sessions"
+    assert adult.post(url, json={"tasks": [{"name": "  ", "levels": 2, "minutes_per_level": 2}]}).status_code == 400
+    r = adult.post(url, json={"tasks": [
+        {"name": "L2 生字", "icon": "pen", "levels": 3, "minutes_per_level": 2, "set_id": set_ids[0]},
+        {"name": "Math p.34", "levels": 2, "minutes_per_level": 10},
+        {"name": "Reading", "icon": "nope", "levels": 1, "minutes_per_level": 5},
+    ]})
+    assert r.status_code == 201, r.json
+    t = r.json["snapshot"]["tasks"]
+    assert [x["name"] for x in t] == ["L2 生字", "Math p.34", "Reading"]
+    assert t[0]["level_chars"] == [["國"], ["赤"], ["定"]]  # one character per level
+    assert t[1]["level_chars"] is None and t[1]["levels"] == 2
+    assert t[2]["icon"] in ("pen", "book", "math", "list", "star")  # unknown icon -> a default
+
+
+def test_ring_log_and_using_rings(app, adult):
+    st = _student(adult)
+    base = f"/api/quest/students/{st['id']}"
+    act = lambda t: adult.post(f"{base}/actions", json={"type": t, "payload": {}})  # noqa: E731
+    adult.post(f"{base}/sessions", json={"tasks": [{"name": "生字", "levels": 3, "minutes_per_level": 2}]})
+    act("session_started")
+    act("level_done")
+    act("level_done")
+    log = adult.get(f"{base}/rings").json
+    row = log["entries"][0]
+    assert row["kind"] == "task" and row["name"] == "生字" and row["levels"] == 2 and row["live"]
+    assert row["avg_level_s"] < 5 and row["rings"] == log["total"] >= 116
+    total = log["total"]
+
+    # Using rings during a session: the balance drops at once, and a "use" row appears.
+    assert adult.post(f"{base}/rings/use", json={"amount": total + 1, "note": "too many"}).status_code == 409
+    assert adult.post(f"{base}/rings/use", json={"amount": 10, "note": ""}).status_code == 400
+    log = adult.post(f"{base}/rings/use", json={"amount": 30, "note": "15 min iPad"}).json
+    assert log["total"] == total - 30
+    assert log["entries"][0] == {**log["entries"][0], "kind": "use", "note": "15 min iPad", "rings": -30}
+    assert adult.get(base).json["snapshot"]["rings"] == total - 30
+
+    # After the session: banked; no fog row (none lost); using rings then comes off the bank.
+    act("session_ended")
+    log = adult.post(f"{base}/rings/use", json={"amount": 6, "note": "sticker"}).json
+    assert log["total"] == total - 36 == adult.get(base).json["profile"]["rings"]
+    assert not [e for e in log["entries"] if e["kind"] == "fog"]
+    task_rows = [e for e in log["entries"] if e["kind"] == "task"]
+    assert len(task_rows) == 1 and not task_rows[0]["live"]
 
 
 def test_socket_push(app, adult):

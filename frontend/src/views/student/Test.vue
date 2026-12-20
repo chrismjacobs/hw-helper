@@ -1,5 +1,6 @@
 <script setup>
-// 測驗 Test: run through a set's 生字 (單字) or 詞語 from memory, in random order by default. The
+// 測驗 Test: run through a set's 生字 (單字) or 詞語 from memory, in random order by default; for an
+// English set, its spelling words (spoken, one box per letter as in 拼 Spell, 3 stars = no slips). The
 // answer is never shown first: only zhuyin (+ meaning, per settings) and 🔊 for words. Correct = 3
 // stars (the parent's star rule); the score counts the first try. With slips: ↺ Again (good
 // characters of a word stay, as in Practice) or Next. After every few correct answers (after Again
@@ -7,13 +8,15 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import WordBoard from '../../components/WordBoard.vue'
+import SpellBoxes from '../../components/SpellBoxes.vue'
 import StarBar from '../../components/StarBar.vue'
 import Zhuyin from '../../components/Zhuyin.vue'
 import RewardGame from '../../components/RewardGame.vue'
 import { offline, recordAttempt } from '../../lib/offline.js'
 import { starsFor } from '../../lib/util.js'
 import * as snd from '../../lib/sound.js'
-import { speakWith, stopSpeaking } from '../../lib/voices.js'
+import { canSpeak, speakWith, stopSpeaking } from '../../lib/voices.js'
+import { speakEn, spellStars } from '../../lib/english.js'
 import { preloadSetWords } from '../../lib/clips.js'
 
 const props = defineProps({ setId: { type: String, required: true } })
@@ -25,9 +28,16 @@ const settings = computed(() => {
   const s = offline.bundle?.settings
   return s && { ...s, write_mode: { ...s.write_mode, faint_outline: false } }
 })
+// English sets: spelling words, one Scribble box per letter (as in 拼 Spell).
+const isEn = computed(() => set.value?.lang === 'en')
+const voice = computed(() => settings.value?.spelling?.voice || 'en-GB')
 const reward = computed(() => ({ every: 3, seconds: 90, ...(settings.value?.reward_game || {}) }))
 
-function sayWord(text) { if (text) speakWith('zh', text, { lang: 'zh-TW', slower: true }) }
+function sayWord(text) {
+  if (!text) return
+  if (isEn.value) speakEn(text, { lang: voice.value, word: true })
+  else speakWith('zh', text, { lang: 'zh-TW', slower: true })
+}
 onBeforeUnmount(stopSpeaking)
 
 // --- setup ------------------------------------------------------------------------------------
@@ -39,6 +49,7 @@ const phase = ref('setup') // setup | run | done
 
 const allTargets = computed(() => {
   const items = set.value?.items || []
+  if (isEn.value) return items.map((it) => ({ type: 'item', id: it.id, item: it, chars: [], en: true }))
   if (kind.value === 'char') return items.map((it) => ({ type: 'item', id: it.id, item: it, chars: [it.char] }))
   return items.flatMap((it) => it.words.map((w) => ({ type: 'word', id: w.id, item: it, word: w, chars: [...w.word] })))
 })
@@ -67,13 +78,22 @@ const bad = ref(false)
 const done = ref(0)
 const total = ref(1)
 const board = ref(null)
+const boxes = ref(null)
 let started = 0
 
 const cur = computed(() => queue.value[pos.value])
 const key = (t) => `${t.type}:${t.id}`
 const curKey = computed(() => (cur.value ? key(cur.value) : ''))
 const strokesOf = (c) => offline.bundle?.strokes?.[c]?.strokes.length || 0
-const showMeaning = computed(() => finished.value || settings.value?.write_mode?.show_meaning !== false)
+const showMeaning = computed(() => finished.value || (isEn.value
+  ? settings.value?.spelling?.show_meaning !== false
+  : settings.value?.write_mode?.show_meaning !== false))
+// Spelling: check every letter, or all on Done (settings.spelling.feedback).
+const atEnd = computed(() => settings.value?.spelling?.feedback === 'end')
+const boxSize = computed(() => {
+  const n = (cur.value?.item.char.length || 4) + (atEnd.value ? settings.value?.spelling?.spare || 0 : 0)
+  return Math.max(56, Math.min(110, Math.floor((Math.min(window.innerWidth, 1100) - 80) / n) - 12))
+})
 
 function begin(list) {
   localStorage.setItem(PREF, JSON.stringify({ kind: kind.value, shuffle: shuffleOn.value }))
@@ -110,7 +130,19 @@ async function startTarget(again = false) {
   let keep = []
   if (again && keepGood.value && charSlips && t.chars.length > 1) keep = goodChars()
   if (keep.length >= t.chars.length) keep = []
-  if (!again) { attempt.value = 0; charSlips = null }
+  if (!again) attempt.value = 0
+  if (t.en) {
+    finished.value = false
+    earned.value = 0
+    redoCount.value = 0
+    started = performance.now()
+    say('Listen, then write the word. One letter in each box. 聽一聽，一格寫一個字母。')
+    await nextTick()
+    boxes.value?.reset()
+    sayWord(t.item.char)
+    return
+  }
+  if (!again) charSlips = null
   if (!keep.length) charSlips = null
   finished.value = false
   earned.value = 0
@@ -146,13 +178,26 @@ async function finish(mistakes, perChar) {
   if (charSlips) mistakes = perChar.reduce((a, v, k) => a + (v ?? charSlips[k]), 0)
   charSlips = perChar.map((v, k) => v ?? charSlips?.[k] ?? 0)
   const stars = starsFor('write', mistakes, n, settings.value)
+  const redoSome = stars < 3 && keepGood.value && n > 1 && goodChars().length > 0
+  redoCount.value = redoSome ? n - goodChars().length : 0
+  board.value?.burst(stars)
+  await settle(t, stars, mistakes, 'write')
+}
+
+// English: the spelling boxes are done (3 stars = no slips, as in 拼 Spell).
+async function finishSpell({ mistakes, letters }) {
+  const t = cur.value
+  redoCount.value = 0
+  sayWord(t.item.char)
+  await settle(t, spellStars(mistakes, letters), mistakes, 'spell')
+}
+
+async function settle(t, stars, mistakes, mode) {
   earned.value = stars
   finished.value = true
   const r = results.value[key(t)] || (results.value[key(t)] = { first: stars, best: 0, target: t })
   r.best = Math.max(r.best, stars)
   const correct = stars === 3
-  const redoSome = !correct && keepGood.value && n > 1 && goodChars().length > 0
-  redoCount.value = redoSome ? n - goodChars().length : 0
   if (correct) {
     // Counts for the game whether right at the first try or after Again (once per question:
     // Again is only offered while it is not correct yet).
@@ -163,9 +208,8 @@ async function finish(mistakes, perChar) {
     say(`${mistakes} slip${mistakes === 1 ? '' : 's'}. Tap ↺ Again to practise it, or Next. 按「↺ Again」再寫一次。`, true)
   }
   snd.fanfare()
-  board.value?.burst(stars)
   attempt.value += 1
-  await recordAttempt({ targetType: t.type, targetId: t.id, mode: 'write', mistakes, stars, durationMs: performance.now() - started })
+  await recordAttempt({ targetType: t.type, targetId: t.id, mode, mistakes, stars, durationMs: performance.now() - started })
 }
 
 function again() {
@@ -174,7 +218,12 @@ function again() {
   startTarget(true)
 }
 
+function onSpellSlip({ hint }) {
+  say(hint ? 'Look, the letter is showing faintly. 看淡淡的字母。' : 'Not that letter. Try again! 再試一次！', true)
+}
+
 function next() {
+  stopSpeaking()
   board.value?.cancel()
   // Skipped without finishing: counts as missed.
   if (cur.value && !results.value[curKey.value]) results.value[curKey.value] = { first: 0, best: 0, target: cur.value }
@@ -191,6 +240,7 @@ const list = computed(() => Object.values(results.value))
 const firstRight = computed(() => list.value.filter((r) => r.first === 3).length)
 const missed = computed(() => list.value.filter((r) => r.first < 3))
 const label = (t) => (t.type === 'item' ? t.item.char : t.word.word)
+const hintOf = (t) => (t.en ? t.item.meaning || '' : zhuyinOf(t).join(' '))
 const zhuyinOf = (t) => (t.type === 'item' ? [t.item.zhuyin] : t.word.zhuyin)
 
 // In 單字 tests, the words around the character are the clue (character masked, as on a 生字 test).
@@ -198,6 +248,7 @@ function maskWord(w, ch) { return [...w.word].map((c) => ({ c, target: c === ch 
 
 onMounted(() => {
   if (!set.value) { router.replace('/'); return }
+  if (!['zh', 'en'].includes(set.value.lang || 'zh')) { router.replace(`/japanese/${props.setId}`); return }
   preloadSetWords(set.value)
 })
 </script>
@@ -217,18 +268,49 @@ onMounted(() => {
 
     <!-- Setup -->
     <section v-if="phase === 'setup'" class="card setup">
-      <p class="zh lead">No peeking! Write each one from memory. 不看答案，憑記憶寫！</p>
-      <div class="tabs zh" role="group" aria-label="測驗內容">
+      <p class="zh lead">{{ isEn ? 'Listen and spell each word. 聽一聽，拼出每個單字！' : 'No peeking! Write each one from memory. 不看答案，憑記憶寫！' }}</p>
+      <div v-if="!isEn" class="tabs zh" role="group" aria-label="測驗內容">
         <button class="tab" :aria-pressed="kind === 'char'" @click="kind = 'char'">單字 Characters</button>
         <button class="tab" :aria-pressed="kind === 'word'" @click="kind = 'word'">詞語 Words</button>
       </div>
       <label class="check"><input v-model="shuffleOn" type="checkbox"> 🔀 Random order 隨機順序</label>
-      <p class="muted">{{ allTargets.length }} {{ kind === 'char' ? 'characters 個字' : 'words 個詞語' }}
+      <p class="muted">{{ allTargets.length }} {{ isEn ? 'spelling words 個英文單字' : kind === 'char' ? 'characters 個字' : 'words 個詞語' }}
         <template v-if="reward.every"> · 🎮 Bubble Blaster after every {{ reward.every }} correct!</template></p>
       <button class="pill primary big" :disabled="!allTargets.length" @click="begin(allTargets)">Start 開始 →</button>
     </section>
 
-    <!-- Run -->
+    <!-- Run: English spelling -->
+    <main v-else-if="phase === 'run' && cur && cur.en" class="en">
+      <div class="bar" aria-hidden="true"><i :style="{ width: ((pos + (finished ? 1 : 0)) / queue.length * 100) + '%' }"></i></div>
+      <section class="prompt card">
+        <button v-if="canSpeak" class="pill primary big" @click="sayWord(cur.item.char)">🔊 Listen 聽</button>
+        <div class="cue">
+          <div v-if="finished" class="enword">{{ cur.item.char }}</div>
+          <div v-else class="enword hidden" aria-label="hidden word">？</div>
+          <div v-if="showMeaning && cur.item.meaning" class="meaning zh">{{ cur.item.meaning }}</div>
+        </div>
+        <StarBar v-if="finished" :stars="earned" />
+      </section>
+      <div class="msg zh" :class="{ bad }" aria-live="polite">{{ msg }}</div>
+      <SpellBoxes ref="boxes" :key="curKey" :word="cur.item.char" mode="spell" :settings="settings" :size="boxSize"
+                  @slip="onSpellSlip" @complete="finishSpell" />
+      <div class="row actions">
+        <template v-if="finished">
+          <button v-if="gameReady" class="pill primary big game-btn" @click="playGame">🎮 Play Bubble Blaster! 玩遊戲！</button>
+          <template v-else>
+            <button v-if="earned < 3" class="pill again primary" @click="again">↺ Again</button>
+            <button class="pill" :class="{ primary: earned === 3 }" @click="next">{{ pos >= queue.length - 1 ? 'Finish 完成' : 'Next 下一題 →' }}</button>
+          </template>
+        </template>
+        <template v-else>
+          <button v-if="atEnd" class="pill primary" @click="boxes?.check()">Done ✓ 寫好了</button>
+          <button class="pill small skip" @click="next">Skip 跳過</button>
+        </template>
+      </div>
+      <p class="muted small">Write with the Apple Pencil straight into each box. 用 Apple Pencil 直接寫在格子裡。</p>
+    </main>
+
+    <!-- Run: Chinese -->
     <main v-else-if="phase === 'run' && cur" :class="{ lefty: settings?.handedness === 'left' }">
       <div class="writing">
         <div class="bar" aria-hidden="true"><i :style="{ width: ((pos + (finished ? 1 : 0)) / queue.length * 100) + '%' }"></i></div>
@@ -274,15 +356,15 @@ onMounted(() => {
         <h3 class="zh">再練習 Practise these</h3>
         <div class="missed zh">
           <div v-for="r in missed" :key="key(r.target)" class="miss">
-            <span class="ans">{{ label(r.target) }}</span>
-            <span class="muted">{{ zhuyinOf(r.target).join(' ') }}</span>
+            <span class="ans" :class="{ en: r.target.en }">{{ label(r.target) }}</span>
+            <span class="muted" :class="{ zh: r.target.en }">{{ hintOf(r.target) }}</span>
           </div>
         </div>
       </template>
       <div class="row">
         <button v-if="missed.length" class="pill primary" @click="begin(missed.map((r) => r.target))">↺ Test the missed ones 再考錯的</button>
         <button class="pill" @click="phase = 'setup'">New test 再考一次</button>
-        <router-link :to="`/practice/${set.id}`" class="pill">✏️ Practice 練習</router-link>
+        <router-link :to="isEn ? `/spell/${set.id}` : `/practice/${set.id}`" class="pill">✏️ Practice 練習</router-link>
         <router-link to="/" class="pill">Home</router-link>
       </div>
     </section>
@@ -340,4 +422,12 @@ main.lefty .writing { order: 2 }
   main.lefty .writing { order: 0 }
 }
 @media (prefers-reduced-motion: reduce) { .game-btn { animation: none } }
+main.en { display: flex; flex-direction: column; gap: 18px; max-width: 1200px }
+.prompt { display: flex; align-items: center; gap: 20px; flex-wrap: wrap }
+.cue { flex: 1; display: flex; align-items: baseline; gap: 18px; flex-wrap: wrap }
+.enword { font: 600 44px/1.1 Fredoka, system-ui, sans-serif; letter-spacing: 2px }
+.enword.hidden { color: var(--line) }
+.meaning { font-size: 28px; color: var(--soft) }
+.ans.en { font: 600 30px/1.2 Fredoka, system-ui, sans-serif; color: var(--red) }
+.small { font-size: 14px; text-align: center }
 </style>

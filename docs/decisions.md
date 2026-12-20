@@ -418,6 +418,11 @@ Newest last. See CLAUDE.md for the original brief.
   counts too, once per question, so a child who keeps trying still earns games; the score stays first-try) a
   "Play Bubble Blaster" button replaces Next; the game runs full screen for `reward_game.seconds`
   of playing time (default 90, over as many games as fit), then Back returns to the next question.
+- **English sets** use the same screen (linked from the home card and the Spell header): the set's
+  spelling words, spoken at the start and on 🔊 Listen, one Scribble box per letter (`SpellBoxes`,
+  `spell` mode), meaning per `spelling.show_meaning`, letter-by-letter or Done checking per
+  `spelling.feedback`. Correct = 3 stars = no slips (`spellStars`); Again clears the boxes; attempts
+  are recorded as `spell`. Same reward and end screen. Japanese sets have no Test screen yet.
 - The game is `frontend/public/games/bubble-blaster.html`, an offline copy of the owner's
   `bubble-blaster.html`: no Google Fonts, best score in localStorage, `?seconds=` time limit, posts
   `{source: 'bubble-blaster', type: 'done'}` to the app. Precached; `/games/` is kept out of the

@@ -109,6 +109,7 @@ onMounted(() => {
           <div class="muted">⭐ {{ totals.got }} / {{ totals.max }}</div>
         </div>
       </div>
+      <router-link :to="`/test/${set.id}`" class="pill zh">📝 測驗 Test</router-link>
       <div v-if="!testOnly" class="tabs zh" role="group" aria-label="Mode">
         <button class="tab" :aria-pressed="mode === 'copy'" @click="mode = 'copy'">抄 Copy</button>
         <button class="tab" :aria-pressed="mode === 'spell'" @click="mode = 'spell'">拼 Spell</button>

@@ -6,6 +6,7 @@ export const NOTES = {
   working: ['{name} is working too', 'Nice and steady', 'Working side by side', 'One row at a time'],
   waiting: ['{name} is waiting for you', '{name} put the pencil down', 'Ready when you are'],
   recovering: ['Pushing the fog away!', "That's it, keep going!", 'Back on track!'],
+  paused: ['Break time', '{name} is having a rest too', 'Back in a minute'],
   level: ['Level {n} done — woohoo!', 'Level {n} done!'],
   task: ['On to the next one!', 'Task finished!'],
   session: ['All done tonight!'],
@@ -15,4 +16,5 @@ export const NOTES = {
 export const REMOTE = {
   on: { title: 'ON TASK', sub: 'Tap if he drifts' },
   off: { title: 'OFF TASK', sub: 'Tap when he is back' },
+  paused: { title: 'PAUSED', sub: 'Tap to carry on' },
 }

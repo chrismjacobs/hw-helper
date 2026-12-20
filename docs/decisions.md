@@ -331,12 +331,14 @@ Newest last. See CLAUDE.md for the original brief.
 
 - **New seed set "第十課 去農場玩"** (unit 10), built like 第九課: the 18 生字 from 我會寫的字 (p.98)
   in card order, with the words the lesson text highlights. Single highlighted characters are
-  extended to the surrounding words (抬 → 抬起頭). A second word is added where the text has one
-  (景色, 揮揮手, 非常有趣). Readings follow the textbook: 和 ㄏㄢˋ (和我, 和小羊), 一堆堆/一隻/一起/一天
+  extended to the surrounding words (抬 → 抬起頭). **One word per main character: the one printed in
+  blue in the lesson text** (owner's rule, 2026-12-20). Extra words first added from the text (景色,
+  揮揮手, 非常有趣) were removed. 依 and 捨 share 依依不捨, and 放 and 假 share 放假. Readings follow the textbook: 和 ㄏㄢˋ (和我, 和小羊), 一堆堆/一隻/一起/一天
   ㄧˋ, 不捨 ㄅㄨˋ, 招呼 ㄏㄨ (not neutral).
 - **課文** in `seed/private/readings.json` (git-ignored). The book prints the lamb's cry as zhuyin
-  letters (ㄇㄧㄝ ×3), not 咩, so the text keeps those letters with no zhuyin over them. Check
-  the read-aloud clip for that paragraph before recording.
+  letters (ㄇㄧㄝ ×3), not 咩, so the text keeps those letters with no zhuyin over them. ElevenLabs
+  is sent 咩 instead (`audio.SPOKEN`, used only for what is spoken; the clip is still keyed by the
+  displayed text). The iPad-voice fallback still reads the letters.
 - **English story** "Unit 10 A Day at the Farm" in `seed/private/english.json`: one spelling word
   per 生字 (10 core, 8 challenge). The 依依不捨 and 放假 pairs share one idea (leave/goodbye,
   free/holiday). The story uses forms `isFormOf` recognises (heard, waved, lifted, piles). Paragraph 1
@@ -360,3 +362,63 @@ Newest last. See CLAUDE.md for the original brief.
   Otherwise it comes straight off the bank.
 - `quest_sessions.rings_end` saves the balance when a session ends, so fog losses can be worked out:
   start + won − used − end.
+
+## One login, parent mode / child mode (2026-12-20)
+
+- **Landing page is the adult login** (`/login`; `/admin/login` still works). Child sign-in by class code
+  (`/join`) and QR links stay for shared/class iPads, as a secondary button.
+- **Child mode** (`POST /auth/child-mode`): the adult picks one of *their own* children (nav button or the
+  row on the Children page). The adult login stays in the session cookie and the student is added. It is
+  refused until a parent PIN is set, so there is always a way back.
+- **Parent mode** (`POST /auth/parent-mode {pin}`): from the child's ⚙ Parent screen. The PIN is checked
+  on the device (cached hash) and again on the server, then the student is dropped from the session. In
+  child mode the router sends every parent page to the PIN screen first.
+- Switching children syncs the previous child's unsent results under their session first (when the
+  adult owns them), then clears the device bundle.
+- **Master account**: `MASTER_EMAIL` env var, or the first adult created if unset. `is_master` is in
+  `/api/me`. The master sees Sets, Decks, Scan, Strokes, Homework Quest; other parents see Children
+  (settings, progress, QR, PINs) and Child mode. Server side, stroke overrides (global data) are
+  master-only; sets/decks were already per owner. Open: how other parents' children get the master's
+  decks (deck assignment currently needs the adult to own the group).
+
+## Sound: one audio context, word clips through Web Audio (2026-12-20)
+
+- Stroke blips sometimes went silent: their AudioContext was never resumed after iPadOS suspended or
+  interrupted it (backgrounding, speech, an `<audio>` clip taking the audio session). Now one shared
+  context (`lib/audioctx.js`) for blips, Quest effects and word clips, resumed on every tap
+  (capture-phase listener), and a tone waits for the resume instead of being dropped.
+- Word 🔊 clips play through Web Audio: decoded once (each practice screen preloads its set's item
+  words), leading silence skipped, no reload per tap, and no audio-session takeover. Web Audio can't
+  slow a clip without lowering the pitch, so word clips play at 1.0 (was 0.9); with the "slow" speed
+  setting, and for paragraphs, the `<audio>` element is still used.
+
+## 2026-12-20 — Homework Quest: Pause
+
+- A **Pause** button on the remote (next to Undo) sets the mode to `paused`, for a break. Nothing
+  moves while paused: fog, level fill, ring loss and the focus/drift stats stand still, and the
+  level's ring clock stops. On resume the clock's start moves forward by the length of the break, so
+  a break never costs rings.
+- Resume (the big card or the small button) goes back to the mode before the pause (`resume_to` in
+  the snapshot), so a pause while off task resumes off task.
+- Level done and Next task still work while paused. Pause is a `mode_set` event, so Undo takes it back.
+- The display shows the buddy's waiting pose with a "Break time" note, without the amber off-task border.
+
+## 測驗 Test screen with a Bubble Blaster reward (2026-12-20)
+
+- `/test/:setId` (Chinese sets; linked from the home card and the Practice header). The child picks
+  單字 or 詞語 and random order (on by default; both remembered on the device). Every target is 寫
+  from memory with no outline, whatever the settings say; only zhuyin, the meaning (per
+  `write_mode.show_meaning`) and 🔊 for words are shown, and in 單字 the words around the character
+  with it masked. Stroke hints follow `hint_after_misses`, as in test mode.
+- **Correct = 3 stars at the first try** (the parent's `stars.three` rule). With slips: ↺ Again (keeps
+  the good characters of a word, as in Practice) or Next. Every finished try is recorded as a normal
+  `write` attempt, so stars and progress count as usual. The end screen shows first-try score, the
+  missed ones with their answers, and "Test the missed ones".
+- **Reward:** after every `reward_game.every` correct answers (default 3; 0 = off; correct after ↺ Again
+  counts too, once per question, so a child who keeps trying still earns games; the score stays first-try) a
+  "Play Bubble Blaster" button replaces Next; the game runs full screen for `reward_game.seconds`
+  of playing time (default 90, over as many games as fit), then Back returns to the next question.
+- The game is `frontend/public/games/bubble-blaster.html`, an offline copy of the owner's
+  `bubble-blaster.html`: no Google Fonts, best score in localStorage, `?seconds=` time limit, posts
+  `{source: 'bubble-blaster', type: 'done'}` to the app. Precached; `/games/` is kept out of the
+  service worker's navigation fallback so the iframe gets the game, not the app shell.

@@ -10,7 +10,7 @@ from ..content_io import apply_set, create_set, item_out, set_out, word_out, _cl
 from ..extensions import db
 from ..meanings import MeaningUnavailable, suggest_meaning
 from ..models import CharOverride, Deck, DeckAssignment, DeckSet, Group, ItemWord, SetItem, VocabSet, utcnow
-from ..security import adult_required, current_adult
+from ..security import adult_required, current_adult, master_required
 from ..strokes import is_hanzi, standard_stroke_data, stroke_data, stroke_data_ja
 from ..zhuyin import suggest
 from .util import body, get_or_404, text
@@ -275,7 +275,7 @@ def list_overrides():
 
 
 @bp.put("/char-overrides/<char>")
-@adult_required
+@master_required
 def put_override(char):
     if not is_hanzi(char):
         abort(400, "Not a Chinese character.")
@@ -293,7 +293,7 @@ def put_override(char):
 
 
 @bp.delete("/char-overrides/<char>")
-@adult_required
+@master_required
 def delete_override(char):
     o = get_or_404(CharOverride, char)
     db.session.delete(o)

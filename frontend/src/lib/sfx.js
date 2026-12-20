@@ -2,6 +2,7 @@
 // Played through Web Audio: one tap unlocks every effect, and playback starts without delay.
 // Browsers block sound until the page has been tapped once; `sfx.ready` tells you whether that has happened.
 import { reactive } from 'vue'
+import { audioCtx, onAudioState, unlockAudio } from './audioctx.js'
 
 const FILES = {
   extraLife: '/sounds/extra_life.mp3',
@@ -10,18 +11,16 @@ const FILES = {
 
 export const sfx = reactive({ ready: false, on: true })
 
-let ctx = null
 const buffers = {}
 
+let watching = false
 function context() {
-  if (!ctx) {
-    const AC = window.AudioContext || window.webkitAudioContext
-    if (!AC) return null
-    ctx = new AC()
-    ctx.onstatechange = () => { sfx.ready = ctx.state === 'running' }
-    sfx.ready = ctx.state === 'running'
+  const ac = audioCtx() // shared with the stroke blips and word clips
+  if (ac && !watching) {
+    watching = true
+    onAudioState((state) => { sfx.ready = state === 'running' })
   }
-  return ctx
+  return ac
 }
 
 // Fetch and decode effects ahead of time so the first play isn't late.
@@ -39,14 +38,8 @@ export function preloadSfx(names = Object.keys(FILES)) {
 
 // Call from a tap/click handler.
 export function unlockSfx() {
-  const ac = context()
-  if (!ac || ac.state === 'running') return
-  ac.resume().catch(() => {})
-  // iOS also wants a sound started inside the gesture.
-  const s = ac.createBufferSource()
-  s.buffer = ac.createBuffer(1, 1, 22050)
-  s.connect(ac.destination)
-  s.start(0)
+  context()
+  unlockAudio()
 }
 
 const reversed = {} // name -> the effect's buffer played backwards (made once)

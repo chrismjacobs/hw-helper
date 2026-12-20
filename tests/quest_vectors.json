@@ -3,6 +3,21 @@
   "settings": {"fog_in_per_s": 0.01, "fog_out_per_s": 0.03, "drain_strength": 0.6, "fill_cap": 0.9, "ring_secs": 2, "ring_loss_s": 10},
   "vectors": [
     {
+      "name": "pause freezes fog, fill, stats and ring loss",
+      "tasks": [{"id": 1, "levels": 3, "minutes_per_level": 1}],
+      "events": [
+        {"id": 1, "ts_ms": 0, "type": "session_started", "payload": {}, "source": "remote"},
+        {"id": 2, "ts_ms": 10000, "type": "level_done", "payload": {"session_task_id": 1}, "source": "remote"},
+        {"id": 3, "ts_ms": 10000, "type": "mode_set", "payload": {"to": "off"}, "source": "remote"},
+        {"id": 4, "ts_ms": 135000, "type": "mode_set", "payload": {"to": "paused"}, "source": "remote"}
+      ],
+      "t1": 200000,
+      "snapshot_t1": {"mode": "paused", "fog": 1, "earned": 0, "focus_s": 10, "drift_s": 125, "rings": 23, "full_s": 25,
+                      "rates": {"fog_in": 0.01, "fog_out": 0.03, "fill_per_s": 0.016666666666666666, "fill_cap": 0.9, "drain": 0.6, "ring_loss_s": 10}},
+      "t2": 500000,
+      "expect_t2": {"fog": 1, "earned": 0, "shown": 0, "focus_s": 10, "drift_s": 125, "rings": 23}
+    },
+    {
       "name": "drift then recover, clears 3x faster",
       "tasks": [{"id": 1, "levels": 2, "minutes_per_level": 1}],
       "events": [

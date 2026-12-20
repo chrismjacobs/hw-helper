@@ -373,6 +373,36 @@ def test_picture_pin_login(app, adult):
     assert kid.get("/api/me").json["student"]["id"] == st["id"]
 
 
+def test_child_mode_and_back(app, adult):
+    g = adult.post("/api/groups", json={"name": "Home"}).json["group"]
+    st = adult.post(f"/api/groups/{g['id']}/students", json={"nickname": "Panda"}).json["student"]
+    # No parent PIN yet: refuse, or the parent could not get back.
+    assert adult.post("/api/auth/child-mode", json={"student_id": st["id"]}).status_code == 400
+    adult.put("/api/auth/parent-pin", json={"pin": "1234"})
+    assert adult.post("/api/auth/child-mode", json={"student_id": st["id"]}).status_code == 200
+    me = adult.get("/api/me").json
+    assert me["student"]["id"] == st["id"] and me["adult"]["is_master"] is True
+    assert adult.get("/api/bundle").status_code == 200
+    assert adult.post("/api/auth/parent-mode", json={"pin": "9999"}).status_code == 403
+    assert adult.post("/api/auth/parent-mode", json={"pin": "1234"}).status_code == 200
+    me = adult.get("/api/me").json
+    assert me["student"] is None and me["adult"] is not None
+    # Another adult cannot put someone else's child on their session, and is not the master.
+    other = app.test_client()
+    other.post("/api/auth/register", json={"email": "t@example.com", "password": "password123", "invite_code": "letmein"})
+    other.put("/api/auth/parent-pin", json={"pin": "1111"})
+    assert other.post("/api/auth/child-mode", json={"student_id": st["id"]}).status_code == 404
+    assert other.get("/api/me").json["adult"]["is_master"] is False
+    assert other.put("/api/char-overrides/國", json={"note": "x"}).status_code == 403
+
+
+def test_master_email_setting(app):
+    app.config["MASTER_EMAIL"] = "t@example.com"
+    c = app.test_client()
+    c.post("/api/auth/register", json={"email": "t@example.com", "password": "password123", "invite_code": "letmein"})
+    assert c.get("/api/me").json["adult"]["is_master"] is True
+
+
 def test_other_adults_cannot_touch(app, adult):
     set_ids = seed_sets(adult)
     other = app.test_client()

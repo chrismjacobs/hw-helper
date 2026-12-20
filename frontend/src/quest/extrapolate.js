@@ -46,6 +46,7 @@ export function valuesAt(snap, serverNowMs) {
 export function levelClockAt(snap, serverNowMs) {
   const c = snap?.level_clock
   if (!c || c.started_ms == null) return null
-  const left = Math.max(0, c.secs - (serverNowMs - c.started_ms) / 1000)
+  const at = c.stopped_ms ?? serverNowMs // paused: the clock stands still
+  const left = Math.max(0, c.secs - (at - c.started_ms) / 1000)
   return { left_s: left, rings: c.ring_secs > 0 ? Math.floor(left / c.ring_secs + EPS) : 0 }
 }

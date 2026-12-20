@@ -209,9 +209,9 @@ def apply_action(student: Student, type_: str, payload: dict) -> dict:
             sess.status, sess.started_at = "active", utcnow()
         elif type_ == "mode_set":
             to = payload.get("to")
-            if to not in ("on", "off"):
-                raise ValueError("Mode must be on or off.")
-            if state["mode"] not in ("on", "off"):
+            if to not in ("on", "off", "paused"):
+                raise ValueError("Mode must be on, off or paused.")
+            if state["mode"] not in ("on", "off", "paused"):
                 raise ValueError("Homework isn't running.")
             if to != state["mode"]:
                 append(sess, "mode_set", {"to": to})

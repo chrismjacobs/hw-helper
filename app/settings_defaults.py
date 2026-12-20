@@ -14,6 +14,8 @@ DEFAULT_SETTINGS = {
     "unlock_write_after_trace": False,
     "test_only": False,  # pure test: 寫 only, no 看/描, no faint outline (hints follow hint_after_misses)
     "sound": True,
+    # 測驗 Test screen: a Bubble Blaster round after every `every` correct (3 stars, first try or after Again) · 0 = off
+    "reward_game": {"every": 3, "seconds": 90},
     "handedness": "right",  # right: boards left, coach right · left: mirrored
     # English spelling (one Scribble box per letter). hint_after_misses also applies per letter.
     "spelling": {
@@ -63,6 +65,11 @@ def merge_settings(base: dict | None, update: dict | None = None) -> dict:
         for k in ("unlock_write_after_trace", "test_only", "sound"):
             if isinstance(src.get(k), bool):
                 out[k] = src[k]
+        rg = src.get("reward_game") or {}
+        if _is_int(rg.get("every")) and 0 <= rg["every"] <= 20:
+            out["reward_game"]["every"] = rg["every"]
+        if _is_int(rg.get("seconds")) and 30 <= rg["seconds"] <= 600:
+            out["reward_game"]["seconds"] = rg["seconds"]
         if src.get("handedness") in ("right", "left"):
             out["handedness"] = src["handedness"]
         sp = src.get("spelling") or {}

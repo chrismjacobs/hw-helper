@@ -1,22 +1,24 @@
-// Tiny Web Audio tones (no audio files needed offline).
-let ac = null
+// Tiny Web Audio tones (no audio files needed offline), on the app's shared audio context.
+import { whenRunning } from './audioctx.js'
+
 export const sound = { on: true }
 
 function tone(f, d = 0.12, when = 0) {
   if (!sound.on) return
   try {
-    ac = ac || new (window.AudioContext || window.webkitAudioContext)()
-    const o = ac.createOscillator()
-    const g = ac.createGain()
-    const t = ac.currentTime + when
-    o.type = 'triangle'
-    o.frequency.value = f
-    g.gain.setValueAtTime(0.0001, t)
-    g.gain.exponentialRampToValueAtTime(0.2, t + 0.01)
-    g.gain.exponentialRampToValueAtTime(0.0001, t + d)
-    o.connect(g).connect(ac.destination)
-    o.start(t)
-    o.stop(t + d + 0.02)
+    whenRunning((ac) => {
+      const o = ac.createOscillator()
+      const g = ac.createGain()
+      const t = ac.currentTime + when
+      o.type = 'triangle'
+      o.frequency.value = f
+      g.gain.setValueAtTime(0.0001, t)
+      g.gain.exponentialRampToValueAtTime(0.2, t + 0.01)
+      g.gain.exponentialRampToValueAtTime(0.0001, t + d)
+      o.connect(g).connect(ac.destination)
+      o.start(t)
+      o.stop(t + d + 0.02)
+    })
   } catch { /* audio unavailable */ }
 }
 

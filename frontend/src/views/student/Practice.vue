@@ -10,6 +10,7 @@ import { offline, bestFor, recordAttempt } from '../../lib/offline.js'
 import { starsFor } from '../../lib/util.js'
 import * as snd from '../../lib/sound.js'
 import { speakWith, stopSpeaking } from '../../lib/voices.js'
+import { preloadSetWords } from '../../lib/clips.js'
 
 // Say a 詞語 (recorded clip if there is one, else the iPad's Taiwan voice), a little slower.
 function sayWord(text) { if (text) speakWith('zh', text, { lang: 'zh-TW', slower: true }) }
@@ -20,6 +21,7 @@ const router = useRouter()
 const route = useRoute()
 
 const set = computed(() => offline.bundle?.sets.find((s) => String(s.id) === props.setId))
+watch(set, preloadSetWords, { immediate: true }) // 🔊 plays at the first tap
 const testOnly = computed(() => !!offline.bundle?.settings?.test_only)
 // Test mode: no faint outline, whatever the other settings say. Stroke hints still follow
 // hint_after_misses, so a child who is stuck on one stroke can get past it (slips still count).
@@ -223,6 +225,7 @@ function maskWord(w) {
         <router-link to="/" class="pill" aria-label="Back">←</router-link>
         <h1 class="zh">{{ set.title }}</h1>
         <router-link v-if="set.reading" :to="`/reading/${set.id}`" class="pill zh">📖 課文</router-link>
+        <router-link :to="`/test/${set.id}`" class="pill zh">📝 測驗</router-link>
       </div>
       <div class="hr">
         <div class="tabs zh" role="group" aria-label="模式">

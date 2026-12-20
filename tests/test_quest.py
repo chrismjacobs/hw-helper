@@ -87,6 +87,33 @@ def test_undo_walks_backwards():
     assert replay.replay(ev, tasks, {}, 5)["mode"] == "off"
 
 
+
+def test_pause_stops_the_level_clock_and_resumes_into_the_previous_mode():
+    tasks = [{"id": 1, "levels": 3, "minutes_per_level": 1}]
+    ev = [{"id": 1, "ts_ms": 0, "type": "session_started", "payload": {}, "source": "remote"},
+          {"id": 2, "ts_ms": 5_000, "type": "mode_set", "payload": {"to": "off"}, "source": "remote"},
+          {"id": 3, "ts_ms": 20_000, "type": "mode_set", "payload": {"to": "paused"}, "source": "remote"}]
+    s = replay.replay(ev, tasks, {}, 500_000)
+    assert s["mode"] == "paused" and s["resume_to"] == "off"
+    assert s["level_clock"]["stopped_ms"] == 20_000  # the clock reads 20 s used, however long the break
+    # Passing the level during the break: rings for the time left when the break began (40 s -> 20).
+    done = ev + [{"id": 4, "ts_ms": 300_000, "type": "level_done", "payload": {}, "source": "remote"}]
+    s = replay.replay(done, tasks, {}, 301_000)
+    assert s["rings"] == 20 and s["tasks"][0]["time_s"] == pytest.approx(20)
+    # The next level's clock starts when the break ends (resume at 400 s, level passed 30 s later).
+    done += [{"id": 5, "ts_ms": 400_000, "type": "mode_set", "payload": {"to": "on"}, "source": "remote"},
+             {"id": 6, "ts_ms": 430_000, "type": "level_done", "payload": {}, "source": "remote"}]
+    s = replay.replay(done, tasks, {}, 431_000)
+    assert s["rings"] == 20 + 15 and s["mode"] == "on" and s["level_clock"]["stopped_ms"] is None
+    # Resume after a 100 s break: 20 s were used before it, so passing 10 s later leaves 30 s -> 15 rings.
+    res = ev + [{"id": 4, "ts_ms": 120_000, "type": "mode_set", "payload": {"to": "off"}, "source": "remote"},
+                {"id": 5, "ts_ms": 130_000, "type": "level_done", "payload": {}, "source": "remote"}]
+    s = replay.replay(res, tasks, {}, 131_000)
+    assert s["rings"] == 15 and s["stats"]["drift_s"] == pytest.approx(15 + 11)  # not the break
+    # Undo takes the pause back.
+    und = ev + [{"id": 4, "ts_ms": 21_000, "type": "undo", "payload": {"target_event_id": 3}, "source": "remote"}]
+    assert replay.replay(und, tasks, {}, 22_000)["mode"] == "off"
+
 def test_split_levels():
     assert [len(g) for g in split_levels(list("abcdefghij"), 4)] == [3, 3, 2, 2]
     assert split_levels(list("ab"), 4) == [["a"], ["b"]]

@@ -3,7 +3,7 @@
 // (scripts/audio_texts.mjs) records exactly those. A text without a clip falls back to the iPad voice.
 import { tokens } from './english.js'
 import { kanaText, markSegments, spokenAt } from './japanese.js'
-import { clipKey } from './voices.js'
+import { clipKey, preloadWords } from './voices.js'
 
 const SPEAKABLE = /[\p{L}\p{N}]/u // skip pieces that are only punctuation or spaces
 
@@ -34,4 +34,16 @@ export function clipTexts(set) {
   return out
     .map((x) => ({ ...x, text: clipKey(lang, x.text) }))
     .filter((x) => !seen.has(x.text) && seen.add(x.text))
+}
+
+// Decode a set's practice words ahead of time (the 🔊 buttons), so the first tap plays at once.
+// Only the item words: every word of a story would take a lot of memory once decoded.
+export function preloadSetWords(set) {
+  if (!set) return
+  const lang = set.lang || 'zh'
+  const items = set.items || []
+  const texts = lang === 'zh' ? items.flatMap((it) => (it.words || []).map((w) => w.word))
+    : lang === 'ja' ? items.map((it) => it.zhuyin || it.char)
+      : items.map((it) => it.char)
+  preloadWords(lang, texts.filter(Boolean))
 }

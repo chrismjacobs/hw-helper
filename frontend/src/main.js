@@ -4,6 +4,7 @@ import App from './App.vue'
 import { router } from './router.js'
 import { offline, loadLocal, startAutoSync } from './lib/offline.js'
 import { sw } from './lib/update.js'
+import { installAudioUnlock } from './lib/audioctx.js'
 import './styles.css'
 
 // A Home Screen app on iPad is usually resumed rather than relaunched, and the browser only checks for
@@ -25,6 +26,8 @@ if ('serviceWorker' in navigator) {
 }
 // Ask the browser to keep our storage (helps Safari keep the offline bundle).
 navigator.storage?.persist?.().catch(() => {})
+// Every tap wakes the audio context iPadOS may have paused, so stroke blips and words always play.
+installAudioUnlock()
 
 loadLocal().then(() => {
   startAutoSync()

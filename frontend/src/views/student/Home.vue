@@ -145,6 +145,7 @@ onMounted(async () => {
               <span class="score">⭐ {{ readingStars(setsById[sid]).got }} / {{ readingStars(setsById[sid]).max }}</span>
             </template>
           </router-link>
+          <router-link v-if="(setsById[sid].lang || 'zh') === 'zh'" :to="`/test/${sid}`" class="story-link zh">📝 測驗 Test</router-link>
         </div>
       </div>
     </section>

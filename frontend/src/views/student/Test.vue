@@ -1,0 +1,343 @@
+<script setup>
+// 測驗 Test: run through a set's 生字 (單字) or 詞語 from memory, in random order by default. The
+// answer is never shown first: only zhuyin (+ meaning, per settings) and 🔊 for words. Correct = 3
+// stars (the parent's star rule); the score counts the first try. With slips: ↺ Again (good
+// characters of a word stay, as in Practice) or Next. After every few correct answers (after Again
+// too): a Bubble Blaster round.
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
+import WordBoard from '../../components/WordBoard.vue'
+import StarBar from '../../components/StarBar.vue'
+import Zhuyin from '../../components/Zhuyin.vue'
+import RewardGame from '../../components/RewardGame.vue'
+import { offline, recordAttempt } from '../../lib/offline.js'
+import { starsFor } from '../../lib/util.js'
+import * as snd from '../../lib/sound.js'
+import { speakWith, stopSpeaking } from '../../lib/voices.js'
+import { preloadSetWords } from '../../lib/clips.js'
+
+const props = defineProps({ setId: { type: String, required: true } })
+const router = useRouter()
+
+const set = computed(() => offline.bundle?.sets.find((s) => String(s.id) === props.setId))
+// Always a real test: no faint outline. Stroke hints still follow hint_after_misses.
+const settings = computed(() => {
+  const s = offline.bundle?.settings
+  return s && { ...s, write_mode: { ...s.write_mode, faint_outline: false } }
+})
+const reward = computed(() => ({ every: 3, seconds: 90, ...(settings.value?.reward_game || {}) }))
+
+function sayWord(text) { if (text) speakWith('zh', text, { lang: 'zh-TW', slower: true }) }
+onBeforeUnmount(stopSpeaking)
+
+// --- setup ------------------------------------------------------------------------------------
+const PREF = 'testPrefs'
+const prefs = JSON.parse(localStorage.getItem(PREF) || '{}')
+const kind = ref(prefs.kind === 'word' ? 'word' : 'char')
+const shuffleOn = ref(prefs.shuffle !== false)
+const phase = ref('setup') // setup | run | done
+
+const allTargets = computed(() => {
+  const items = set.value?.items || []
+  if (kind.value === 'char') return items.map((it) => ({ type: 'item', id: it.id, item: it, chars: [it.char] }))
+  return items.flatMap((it) => it.words.map((w) => ({ type: 'word', id: w.id, item: it, word: w, chars: [...w.word] })))
+})
+
+function shuffled(a) {
+  const out = [...a]
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]]
+  }
+  return out
+}
+
+// --- run ----------------------------------------------------------------------------------------
+const queue = ref([])
+const pos = ref(0)
+const results = ref({}) // key → { first: stars of the first try, best }
+const correctCount = ref(0) // questions written correctly this run, at the first try or after Again (for the game)
+const game = ref(false) // reward round showing
+const gameReady = ref(false) // earned: shown as a button after the fanfare
+const attempt = ref(0) // first try = 0
+const finished = ref(false)
+const earned = ref(0)
+const msg = ref('')
+const bad = ref(false)
+const done = ref(0)
+const total = ref(1)
+const board = ref(null)
+let started = 0
+
+const cur = computed(() => queue.value[pos.value])
+const key = (t) => `${t.type}:${t.id}`
+const curKey = computed(() => (cur.value ? key(cur.value) : ''))
+const strokesOf = (c) => offline.bundle?.strokes?.[c]?.strokes.length || 0
+const showMeaning = computed(() => finished.value || settings.value?.write_mode?.show_meaning !== false)
+
+function begin(list) {
+  localStorage.setItem(PREF, JSON.stringify({ kind: kind.value, shuffle: shuffleOn.value }))
+  queue.value = shuffleOn.value ? shuffled(list) : [...list]
+  pos.value = 0
+  results.value = {}
+  correctCount.value = 0
+  phase.value = 'run'
+  startTarget()
+}
+
+const loader = (c) => {
+  const d = offline.bundle?.strokes?.[c]
+  if (d) return Promise.resolve(d)
+  return fetch(`/api/strokes/${encodeURIComponent(c)}`).then((r) => {
+    if (!r.ok) throw new Error('no stroke data')
+    return r.json()
+  })
+}
+
+function say(t, isBad = false) { msg.value = t; bad.value = isBad }
+
+// 寫 of a word with word_strictness 'char': characters within the 3-star slips stay on Again.
+let charSlips = null
+const keepGood = computed(() => settings.value?.word_strictness !== 'word')
+function goodChars() {
+  const three = settings.value?.stars?.three ?? 0
+  return (charSlips || []).map((v, k) => (v <= three ? k : -1)).filter((k) => k >= 0)
+}
+
+async function startTarget(again = false) {
+  const t = cur.value
+  if (!t) return
+  let keep = []
+  if (again && keepGood.value && charSlips && t.chars.length > 1) keep = goodChars()
+  if (keep.length >= t.chars.length) keep = []
+  if (!again) { attempt.value = 0; charSlips = null }
+  if (!keep.length) charSlips = null
+  finished.value = false
+  earned.value = 0
+  total.value = Math.max(1, t.chars.reduce((a, c) => a + strokesOf(c), 0))
+  done.value = keep.reduce((a, k) => a + strokesOf(t.chars[k]), 0)
+  started = performance.now()
+  await nextTick()
+  const b = board.value
+  if (!b) return
+  if (t.type === 'word' && !keep.length) sayWord(t.word.word)
+  say(keep.length ? 'Your good characters stay. Write the others again. 寫得好的字留著，再寫其他的！'
+    : t.type === 'word' ? 'Listen and write the word. 聽音寫詞語！' : 'Write it from memory. 憑記憶寫寫看！')
+  b.quiz({
+    memory: true,
+    keep,
+    onCorrect: () => { snd.ding(); done.value += 1 },
+    onMistake: (d) => {
+      snd.oops()
+      say(settings.value.hint_after_misses && d.mistakesOnStroke >= settings.value.hint_after_misses
+        ? 'Look, a hint is flashing. Follow the orange stroke. 照著橘色的筆畫寫。'
+        : 'Not that stroke, try again. 再試一次！', true)
+    },
+    onCharDone: () => { snd.next() },
+    onComplete: (mistakes, perChar) => finish(mistakes, perChar),
+  })
+}
+
+const redoCount = ref(0)
+
+async function finish(mistakes, perChar) {
+  const t = cur.value
+  const n = t.chars.length
+  if (charSlips) mistakes = perChar.reduce((a, v, k) => a + (v ?? charSlips[k]), 0)
+  charSlips = perChar.map((v, k) => v ?? charSlips?.[k] ?? 0)
+  const stars = starsFor('write', mistakes, n, settings.value)
+  earned.value = stars
+  finished.value = true
+  const r = results.value[key(t)] || (results.value[key(t)] = { first: stars, best: 0, target: t })
+  r.best = Math.max(r.best, stars)
+  const correct = stars === 3
+  const redoSome = !correct && keepGood.value && n > 1 && goodChars().length > 0
+  redoCount.value = redoSome ? n - goodChars().length : 0
+  if (correct) {
+    // Counts for the game whether right at the first try or after Again (once per question:
+    // Again is only offered while it is not correct yet).
+    correctCount.value += 1
+    say(attempt.value === 0 ? 'Correct! 答對了！ 太棒了！' : 'You got it this time! 這次寫對了！')
+    if (reward.value.every > 0 && correctCount.value % reward.value.every === 0) gameReady.value = true
+  } else {
+    say(`${mistakes} slip${mistakes === 1 ? '' : 's'}. Tap ↺ Again to practise it, or Next. 按「↺ Again」再寫一次。`, true)
+  }
+  snd.fanfare()
+  board.value?.burst(stars)
+  attempt.value += 1
+  await recordAttempt({ targetType: t.type, targetId: t.id, mode: 'write', mistakes, stars, durationMs: performance.now() - started })
+}
+
+function again() {
+  snd.tick()
+  board.value?.cancel()
+  startTarget(true)
+}
+
+function next() {
+  board.value?.cancel()
+  // Skipped without finishing: counts as missed.
+  if (cur.value && !results.value[curKey.value]) results.value[curKey.value] = { first: 0, best: 0, target: cur.value }
+  if (pos.value >= queue.value.length - 1) { phase.value = 'done'; snd.fanfare(); return }
+  pos.value += 1
+  startTarget()
+}
+
+function playGame() { gameReady.value = false; game.value = true }
+function gameOver() { game.value = false; next() }
+
+// --- results ------------------------------------------------------------------------------------
+const list = computed(() => Object.values(results.value))
+const firstRight = computed(() => list.value.filter((r) => r.first === 3).length)
+const missed = computed(() => list.value.filter((r) => r.first < 3))
+const label = (t) => (t.type === 'item' ? t.item.char : t.word.word)
+const zhuyinOf = (t) => (t.type === 'item' ? [t.item.zhuyin] : t.word.zhuyin)
+
+// In 單字 tests, the words around the character are the clue (character masked, as on a 生字 test).
+function maskWord(w, ch) { return [...w.word].map((c) => ({ c, target: c === ch })) }
+
+onMounted(() => {
+  if (!set.value) { router.replace('/'); return }
+  preloadSetWords(set.value)
+})
+</script>
+
+<template>
+  <div v-if="set" class="test">
+    <header>
+      <div class="left">
+        <router-link to="/" class="pill" aria-label="Back">←</router-link>
+        <h1 class="zh">📝 測驗 · {{ set.title }}</h1>
+      </div>
+      <div v-if="phase === 'run'" class="score" aria-live="polite">
+        {{ pos + 1 }} / {{ queue.length }} · ✔ {{ correctCount }}
+        <span v-if="reward.every" class="till">🎮 {{ reward.every - (correctCount % reward.every) }}</span>
+      </div>
+    </header>
+
+    <!-- Setup -->
+    <section v-if="phase === 'setup'" class="card setup">
+      <p class="zh lead">No peeking! Write each one from memory. 不看答案，憑記憶寫！</p>
+      <div class="tabs zh" role="group" aria-label="測驗內容">
+        <button class="tab" :aria-pressed="kind === 'char'" @click="kind = 'char'">單字 Characters</button>
+        <button class="tab" :aria-pressed="kind === 'word'" @click="kind = 'word'">詞語 Words</button>
+      </div>
+      <label class="check"><input v-model="shuffleOn" type="checkbox"> 🔀 Random order 隨機順序</label>
+      <p class="muted">{{ allTargets.length }} {{ kind === 'char' ? 'characters 個字' : 'words 個詞語' }}
+        <template v-if="reward.every"> · 🎮 Bubble Blaster after every {{ reward.every }} correct!</template></p>
+      <button class="pill primary big" :disabled="!allTargets.length" @click="begin(allTargets)">Start 開始 →</button>
+    </section>
+
+    <!-- Run -->
+    <main v-else-if="phase === 'run' && cur" :class="{ lefty: settings?.handedness === 'left' }">
+      <div class="writing">
+        <div class="bar" aria-hidden="true"><i :style="{ width: ((pos + (finished ? 1 : 0)) / queue.length * 100) + '%' }"></i></div>
+        <WordBoard ref="board" :key="curKey" :chars="cur.chars" :settings="settings" :loader="loader" />
+        <div class="strokebar" aria-hidden="true"><i :style="{ width: done / total * 100 + '%' }"></i></div>
+      </div>
+
+      <section class="coach">
+        <div class="who">
+          <button v-if="cur.type === 'word'" class="pill hear" aria-label="Hear the word 聽" @click="sayWord(cur.word.word)">🔊</button>
+          <div class="zyrow"><Zhuyin v-for="(z, i) in zhuyinOf(cur)" :key="i" :syl="z" :size="cur.type === 'item' ? 34 : 28" /></div>
+          <div v-if="showMeaning" class="mean">{{ cur.type === 'item' ? cur.item.meaning : cur.word.meaning }}</div>
+        </div>
+
+        <div v-if="cur.type === 'item'" class="words zh">
+          <div v-for="w in cur.item.words" :key="w.id" class="word">
+            <button class="pill hear small-hear" aria-label="Hear the word 聽" @click="sayWord(w.word)">🔊</button>
+            <div class="w"><span v-for="(x, i) in maskWord(w, cur.item.char)" :key="i"><b v-if="x.target && !finished" class="q">？</b><b v-else-if="x.target">{{ x.c }}</b><template v-else>{{ x.c }}</template></span></div>
+          </div>
+        </div>
+
+        <div class="msg zh" :class="{ bad }" aria-live="polite">{{ msg }}</div>
+        <StarBar v-if="finished" :stars="earned" />
+
+        <div v-if="finished" class="row actions">
+          <button v-if="gameReady" class="pill primary big game-btn" @click="playGame">🎮 Play Bubble Blaster! 玩遊戲！</button>
+          <template v-else>
+            <button v-if="earned < 3" class="pill again" :class="{ primary: earned < 3 }" @click="again">
+              ↺ Again<template v-if="redoCount > 0"> · 再寫黃色的字</template>
+            </button>
+            <button class="pill" :class="{ primary: earned === 3 }" @click="next">{{ pos >= queue.length - 1 ? 'Finish 完成' : 'Next 下一題 →' }}</button>
+          </template>
+        </div>
+        <button v-else class="pill small skip" @click="next">Skip 跳過</button>
+      </section>
+    </main>
+
+    <!-- Results -->
+    <section v-else-if="phase === 'done'" class="card done">
+      <h2 class="zh">{{ firstRight === list.length ? '全對！太棒了！ All correct!' : '完成了！ Finished!' }}</h2>
+      <p class="big-score">✔ {{ firstRight }} / {{ list.length }} <span class="muted">right at the first try 第一次就寫對</span></p>
+      <template v-if="missed.length">
+        <h3 class="zh">再練習 Practise these</h3>
+        <div class="missed zh">
+          <div v-for="r in missed" :key="key(r.target)" class="miss">
+            <span class="ans">{{ label(r.target) }}</span>
+            <span class="muted">{{ zhuyinOf(r.target).join(' ') }}</span>
+          </div>
+        </div>
+      </template>
+      <div class="row">
+        <button v-if="missed.length" class="pill primary" @click="begin(missed.map((r) => r.target))">↺ Test the missed ones 再考錯的</button>
+        <button class="pill" @click="phase = 'setup'">New test 再考一次</button>
+        <router-link :to="`/practice/${set.id}`" class="pill">✏️ Practice 練習</router-link>
+        <router-link to="/" class="pill">Home</router-link>
+      </div>
+    </section>
+
+    <RewardGame v-if="game" :seconds="reward.seconds" @close="gameOver" />
+  </div>
+</template>
+
+<style scoped>
+.test { -webkit-user-select: none; user-select: none; padding-bottom: 24px }
+header { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 16px max(4vw, 16px) 8px }
+.left { display: flex; align-items: center; gap: 12px }
+h1 { margin: 0; font-size: clamp(22px, 3.2vw, 32px); color: var(--green) }
+.score { font-weight: 600; font-size: 18px; background: var(--card); padding: 8px 16px; min-height: 44px; display: flex; align-items: center; gap: 10px; border-radius: 999px; box-shadow: 0 2px 0 var(--line) }
+.till { color: var(--soft); font-size: 15px }
+.setup, .done { max-width: 640px; margin: 24px auto; display: flex; flex-direction: column; gap: 16px; align-items: center; text-align: center }
+.lead { font-size: 22px; margin: 0 }
+.tabs { display: flex; background: var(--card); border-radius: 999px; padding: 4px; box-shadow: 0 2px 0 var(--line) }
+.tab { padding: 8px 18px; min-height: 48px; border-radius: 999px; font-size: 20px }
+.tab[aria-pressed=true] { background: var(--green); color: #fff }
+.check { display: flex; gap: 8px; align-items: center; font-size: 18px; min-height: 44px }
+.check input { width: 24px; height: 24px }
+.big { min-height: 56px; font-size: 22px; padding: 0 28px }
+main { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(280px, 1fr); gap: clamp(16px, 3vw, 36px); padding: 8px max(4vw, 16px) 24px; align-items: start; max-width: 1240px; margin: 0 auto }
+.bar, .strokebar { height: 10px; background: var(--line); border-radius: 99px; overflow: hidden; margin: 6px 0 12px }
+.bar i, .strokebar i { display: block; height: 100%; background: var(--green); border-radius: 99px; transition: width .25s }
+.bar i { background: var(--star) }
+.coach { display: flex; flex-direction: column; gap: 16px }
+.who { display: flex; align-items: center; gap: 16px; flex-wrap: wrap }
+.zyrow { display: flex; gap: 6px; color: var(--green) }
+.mean { font-size: clamp(22px, 2.8vw, 32px); line-height: 1.1; font-weight: 600 }
+.words { display: grid; gap: 10px }
+.word { display: flex; align-items: center; gap: 14px; background: var(--card); border-radius: 14px; padding: 10px 14px }
+.w { font-size: 34px; line-height: 1.1; white-space: nowrap }
+.w b { color: var(--red); font-weight: 400 }
+.w b.q { display: inline-block; width: 1em; text-align: center; border-bottom: 3px dashed var(--red) }
+.msg { min-height: 56px; background: var(--card); border-radius: 16px; padding: 12px 16px; font-size: 18px; border-left: 6px solid var(--star) }
+.msg.bad { border-left-color: var(--red) }
+.actions { gap: 12px }
+.again { min-height: 56px; font-size: 20px; padding: 0 24px }
+.actions .pill { min-height: 56px; font-size: 20px }
+.game-btn { animation: pulse 1s ease-in-out infinite alternate }
+@keyframes pulse { from { transform: scale(1) } to { transform: scale(1.06) } }
+.skip { align-self: flex-start }
+.hear { min-width: 56px; min-height: 56px; font-size: 26px; padding: 0; flex: none }
+.hear.small-hear { min-width: 44px; min-height: 44px; font-size: 20px }
+.big-score { font-size: 28px; font-weight: 600; margin: 0 }
+.missed { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center }
+.miss { background: var(--card); border-radius: 14px; padding: 8px 14px; display: flex; flex-direction: column; align-items: center; box-shadow: 0 2px 0 var(--line) }
+.ans { font-size: 36px; color: var(--red) }
+main.lefty { grid-template-columns: minmax(280px, 1fr) minmax(0, 1.25fr) }
+main.lefty .writing { order: 2 }
+@media (max-width: 820px) {
+  main, main.lefty { grid-template-columns: minmax(0, 1fr) }
+  main.lefty .writing { order: 0 }
+}
+@media (prefers-reduced-motion: reduce) { .game-btn { animation: none } }
+</style>

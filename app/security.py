@@ -6,7 +6,7 @@ import hmac
 import secrets
 from functools import wraps
 
-from flask import abort, g, session
+from flask import abort, current_app, g, session
 
 from .extensions import db
 from .models import Adult, Student
@@ -55,6 +55,29 @@ def adult_required(fn):
     def wrapper(*args, **kwargs):
         if not current_adult():
             abort(401)
+        return fn(*args, **kwargs)
+    return wrapper
+
+
+def is_master(adult: Adult | None) -> bool:
+    """The master account manages shared content. MASTER_EMAIL picks it; otherwise the first adult."""
+    if adult is None:
+        return False
+    email = current_app.config.get("MASTER_EMAIL")
+    if email:
+        return adult.email == email
+    first = db.session.query(db.func.min(Adult.id)).scalar()
+    return adult.id == first
+
+
+def master_required(fn):
+    @wraps(fn)
+    def wrapper(*args, **kwargs):
+        adult = current_adult()
+        if not adult:
+            abort(401)
+        if not is_master(adult):
+            abort(403, "Only the master account can do that.")
         return fn(*args, **kwargs)
     return wrapper
 

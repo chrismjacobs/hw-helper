@@ -3,11 +3,13 @@
 import { onMounted, ref } from 'vue'
 import QRCode from 'qrcode'
 import { del, get, patch, post, put } from '../../api.js'
-import { session } from '../../session.js'
+import { useRouter } from 'vue-router'
+import { enterChildMode, session } from '../../session.js'
 import AdminNav from '../../components/AdminNav.vue'
 import PicturePin from '../../components/PicturePin.vue'
 import { hardReset } from '../../lib/update.js'
 
+const router = useRouter()
 const version = __BUILD_TIME__ // eslint-disable-line no-undef
 
 const groups = ref([])
@@ -57,6 +59,13 @@ async function showQr(s, fresh = false) {
   })
 }
 
+async function childMode(s) {
+  error.value = ''
+  try {
+    if (await enterChildMode(s.id)) router.replace('/')
+  } catch (e) { error.value = e.message }
+}
+
 async function saveParentPin() {
   await run(async () => {
     const r = await put('/auth/parent-pin', { pin: parentPin.value })
@@ -94,6 +103,7 @@ onMounted(load)
             </td>
             <td>
               <div class="row">
+                <button class="pill small primary" @click="childMode(s)">▶ Child mode</button>
                 <button class="pill small" @click="showQr(s)">QR login</button>
                 <button class="pill small" @click="pinFor = s">{{ s.has_pin ? 'Change' : 'Set' }} picture PIN</button>
                 <button v-if="s.has_pin" class="pill small" @click="clearPin(s)">Remove PIN</button>
@@ -119,7 +129,7 @@ onMounted(load)
 
     <h2>Account</h2>
     <form class="card row" @submit.prevent="saveParentPin">
-      <label>Parent PIN (4 digits) — guards settings on the child's iPad
+      <label>Parent PIN (4 digits) — gets you from child mode back to parent mode, and guards settings on the child's iPad
         <input v-model="parentPin" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" required>
       </label>
       <button class="pill primary small" type="submit">{{ session.adult?.has_parent_pin ? 'Change' : 'Set' }} PIN</button>

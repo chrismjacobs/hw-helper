@@ -128,9 +128,21 @@ def _call(url: str, payload: dict | None = None) -> bytes:
         raise RuntimeError(f"ElevenLabs {e.code}: {e.read().decode(errors='replace')[:300]}") from None
 
 
+# Textbooks sometimes print a sound in zhuyin letters (a lamb's ㄇㄧㄝ) instead of a character. The
+# voice would read the letter names, so it is sent a character with that sound. The clip stays keyed
+# by the text as displayed.
+SPOKEN = {"ㄇㄧㄝ": "咩"}
+
+
+def spoken(text: str) -> str:
+    for written, said in SPOKEN.items():
+        text = text.replace(written, said)
+    return text
+
+
 def synthesize(text: str, voice: str, model: str) -> bytes:
     return _call(f"{API}/text-to-speech/{voice}?output_format={OUTPUT_FORMAT}",
-                 {"text": text, "model_id": model})
+                 {"text": spoken(text), "model_id": model})
 
 
 def list_voices() -> list[dict]:

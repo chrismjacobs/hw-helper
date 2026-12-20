@@ -8,7 +8,7 @@ from werkzeug.security import check_password_hash, generate_password_hash
 
 from ..extensions import db
 from ..models import Adult, Group, Student
-from ..security import current_adult, current_student, hash_device_pin
+from ..security import check_device_pin, current_adult, current_student, hash_device_pin, is_master
 from .util import body, text
 
 bp = Blueprint("auth", __name__)
@@ -17,7 +17,8 @@ PIN_PICTURES = 9  # the picture keypad shows 9 pictures; a PIN is 4 taps
 
 
 def adult_json(a: Adult) -> dict:
-    return {"id": a.id, "email": a.email, "role": a.role, "has_parent_pin": bool(a.parent_pin_hash)}
+    return {"id": a.id, "email": a.email, "role": a.role, "has_parent_pin": bool(a.parent_pin_hash),
+            "is_master": is_master(a)}
 
 
 def student_json(s: Student) -> dict:
@@ -141,6 +142,36 @@ def student_pin_login():
             abort(401, "That PIN is not right. Try again!")
     _student_session(student)
     return jsonify(student=student_json(student))
+
+
+# --- parent mode / child mode on one adult login ---------------------------------------------------
+
+@bp.post("/auth/child-mode")
+def child_mode():
+    """A signed-in adult hands the iPad to one of their children. The adult login is kept, so
+    parent mode is one parent PIN away (POST /auth/parent-mode)."""
+    adult = current_adult()
+    if not adult:
+        abort(401)
+    student = db.session.get(Student, body().get("student_id"))
+    if not student or student.group.owner_id != adult.id:
+        abort(404)
+    if not adult.parent_pin_hash:
+        abort(400, "Set a parent PIN first, so you can switch back to parent mode.")
+    _student_session(student)
+    return jsonify(student=student_json(student))
+
+
+@bp.post("/auth/parent-mode")
+def parent_mode():
+    """Back from child mode: the parent PIN unlocks the adult login kept in the session."""
+    adult = current_adult()
+    if not adult:
+        abort(401)
+    if adult.parent_pin_hash and not check_device_pin(adult.parent_pin_hash, str(body().get("pin", ""))):
+        abort(403, "Wrong PIN.")
+    session.pop("student_id", None)
+    return jsonify(adult=adult_json(adult))
 
 
 @bp.post("/auth/student/logout")

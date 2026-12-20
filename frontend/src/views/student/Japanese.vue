@@ -10,12 +10,14 @@ import { canSpeak, stopSpeaking } from '../../lib/voices.js'
 import { TW, hasKanji, kanaText, markSegments, readingChoices, rubySegments, shuffle, speakJa, spokenAt } from '../../lib/japanese.js'
 import { starsFor } from '../../lib/util.js'
 import * as snd from '../../lib/sound.js'
+import { preloadSetWords } from '../../lib/clips.js'
 
 const props = defineProps({ setId: { type: String, required: true } })
 const router = useRouter()
 const route = useRoute()
 
 const set = computed(() => offline.bundle?.sets.find((s) => String(s.id) === props.setId))
+watch(set, preloadSetWords, { immediate: true }) // 🔊 plays at the first tap
 const items = computed(() => set.value?.items || [])
 const settings = computed(() => offline.bundle?.settings)
 const testOnly = computed(() => !!settings.value?.test_only)

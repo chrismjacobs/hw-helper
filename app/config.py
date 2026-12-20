@@ -44,6 +44,8 @@ class Config:
     # Meaning fallback for words not in CC-CEDICT (only used when OPENAI_API_KEY is set).
     OPENAI_MODEL = os.environ.get("OPENAI_MODEL", "gpt-4o-mini")
     INVITE_CODE = os.environ.get("INVITE_CODE")
+    # The master account (full admin: sets, decks, scans, stroke fixes). Unset: the first adult created.
+    MASTER_EMAIL = (os.environ.get("MASTER_EMAIL") or "").strip().lower() or None
     APP_TZ = os.environ.get("APP_TZ", "Asia/Taipei")  # Homework Quest: which day a session belongs to
     SOCKETIO_CORS_ORIGINS = [o.strip() for o in os.environ.get("SOCKETIO_CORS_ORIGINS", "").split(",")
                              if o.strip()] or None  # adult self-registration only when set

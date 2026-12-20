@@ -71,6 +71,9 @@ async function act(type, payload = {}) {
 }
 
 const toggle = () => act('mode_set', { to: mode.value === 'on' ? 'off' : 'on' })
+// A break: everything stops, including the level's ring clock. Resume goes back to on or off task.
+const pause = () => act('mode_set', { to: 'paused' })
+const resume = () => act('mode_set', { to: snap.value?.resume_to || 'on' })
 const levelDone = () => act('level_done', { session_task_id: current.value?.id })
 const nextTask = () => act('task_skipped', { session_task_id: current.value?.id })
 
@@ -169,6 +172,12 @@ function pick(id) {
               <span>{{ Math.round(vals.fog * 100) }}%</span>
             </span>
           </button>
+          <button v-else-if="mode === 'paused'" class="toggle paused" :disabled="busy" @click="resume">
+            <QuestIcon name="pause" :size="48" />
+            <span class="toggle-title">{{ REMOTE.paused.title }}</span>
+            <span class="toggle-sub">{{ REMOTE.paused.sub }}{{ snap.resume_to === 'off' ? ' (off task)' : '' }}</span>
+            <span class="toggle-sub small">Time, fog and rings are on hold</span>
+          </button>
           <div v-else class="toggle done">
             <QuestIcon name="star" :size="56" fill="#F5C451" />
             <span class="toggle-title">ALL DONE</span>
@@ -182,6 +191,8 @@ function pick(id) {
           </div>
           <div class="small-row">
             <button class="small-btn" :disabled="busy || !snap.can_undo" @click="act('undo')">Undo</button>
+            <button v-if="mode === 'paused'" class="small-btn pause" :disabled="busy" @click="resume">Resume</button>
+            <button v-else class="small-btn pause" :disabled="busy || (mode !== 'on' && mode !== 'off')" @click="pause">Pause</button>
             <button class="small-btn" :disabled="busy || !current" @click="nextTask">Next task</button>
             <button class="small-btn end" @pointerdown="holdStart" @pointerup="holdEnd" @pointerleave="holdEnd" @pointercancel="holdEnd">
               <span class="hold" :style="{ width: hold * 100 + '%' }"></span><span>Hold to end</span>
@@ -234,6 +245,8 @@ function pick(id) {
 .toggle.on    { background: var(--toggle-on); color: var(--text); }
 .toggle.off   { background: var(--drift);     color: var(--drift-ink); }
 .toggle.done  { background: var(--card);      color: var(--text); }
+.toggle.paused { background: var(--card);     color: var(--text-2); }
+.toggle-sub.small { font-size: 14px; opacity: .7 }
 .toggle-title { font-size: 38px; font-weight: 900; letter-spacing: 1px; }
 .toggle-sub   { font-size: 17px; font-weight: 700; opacity: .85; }
 .fog-row { display: flex; align-items: center; gap: 10px; width: 80%; margin-top: 14px; font-size: 14px; font-weight: 800 }

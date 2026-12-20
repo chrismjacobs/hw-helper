@@ -8,12 +8,14 @@ import StarBar from '../../components/StarBar.vue'
 import { offline, bestFor, bestOf, recordAttempt } from '../../lib/offline.js'
 import { canSpeak, speakEn, spellStars, stopSpeaking } from '../../lib/english.js'
 import * as snd from '../../lib/sound.js'
+import { preloadSetWords } from '../../lib/clips.js'
 
 const props = defineProps({ setId: { type: String, required: true } })
 const router = useRouter()
 const route = useRoute()
 
 const set = computed(() => offline.bundle?.sets.find((s) => String(s.id) === props.setId))
+watch(set, preloadSetWords, { immediate: true }) // 🔊 plays at the first tap
 const items = computed(() => set.value?.items || [])
 const settings = computed(() => offline.bundle?.settings)
 const testOnly = computed(() => !!settings.value?.test_only)

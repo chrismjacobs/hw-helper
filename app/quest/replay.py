@@ -9,6 +9,9 @@ Mechanics (focusMode.MD §4.1), all rates from settings:
   when the level began) into rings, one per ring_secs. While the fog is full, one ring is lost every
   ring_loss_s seconds (counted from when it became full); never below 0. The balance carries over
   between sessions (rings_start, from quest_profiles.rings).
+- paused (a break): nothing moves. Fog, fill, rings and focus/drift stats stand still, and the level
+  clock stops too (on resume its start moves forward by the length of the break). Resume returns to
+  the mode that was running before the pause.
 
 Every value is piecewise linear within a mode, so the snapshot carries the values at server_now_ms
 plus the rates, and clients extrapolate exactly with the same advance() (frontend/src/quest/extrapolate.js).
@@ -105,6 +108,7 @@ def replay(events: list[dict], tasks: list[dict], settings: dict | None, now_ms:
     mode_since = None
     celebrate = None
     level_start: int | None = None  # when the current level's clock started
+    paused_from = None  # while paused: the mode to resume into
     used = 0  # rings exchanged during the session
 
     def rates() -> dict:
@@ -113,11 +117,18 @@ def replay(events: list[dict], tasks: list[dict], settings: dict | None, now_ms:
                 "drain": s["drain_strength"], "fill_per_s": 1 / (mpl * 60) if mpl and mpl > 0 else 0.0,
                 "ring_loss_s": s["ring_loss_s"]}
 
+    def clock_ms(at_ms: int) -> int:
+        """The level clock's reading time: while paused it stopped when the pause began (or when the
+        level began, if it was passed during the pause)."""
+        if mode == "paused" and level_start is not None:
+            return max(level_start, mode_since)
+        return at_ms
+
     def level_rings(at_ms: int) -> int:
         """Rings for passing the current level at at_ms: the time left on its clock, one per ring_secs."""
         if cur is None or level_start is None or s["ring_secs"] <= 0:
             return 0
-        left = ts[cur]["minutes_per_level"] * 60 - (at_ms - level_start) / 1000
+        left = ts[cur]["minutes_per_level"] * 60 - (clock_ms(at_ms) - level_start) / 1000
         return math.floor(max(0.0, left) / s["ring_secs"] + EPS)
 
     def next_task(start: int) -> int | None:
@@ -141,9 +152,15 @@ def replay(events: list[dict], tasks: list[dict], settings: dict | None, now_ms:
             cur = next_task(0)
             if cur is None:
                 mode = "done"
-        elif typ == "mode_set" and status == "active" and mode in ("on", "off"):
+        elif typ == "mode_set" and status == "active" and mode in ("on", "off", "paused"):
             to = p.get("to")
-            if to in ("on", "off") and to != mode:
+            if to == "paused" and mode != "paused":
+                paused_from, mode, mode_since = mode, "paused", e["ts_ms"]
+            elif to in ("on", "off") and mode == "paused":
+                if level_start is not None:  # the level clock skips the break
+                    level_start += e["ts_ms"] - clock_ms(e["ts_ms"])
+                paused_from, mode, mode_since = None, to, e["ts_ms"]
+            elif to in ("on", "off") and to != mode:
                 mode, mode_since = to, e["ts_ms"]
         elif typ in ("level_done", "task_skipped") and status == "active" and cur is not None:
             t = ts[cur]
@@ -154,7 +171,7 @@ def replay(events: list[dict], tasks: list[dict], settings: dict | None, now_ms:
                 t["levels_done"] += 1
                 t["rings"] += gained
                 if level_start is not None:
-                    t["time_s"] += (e["ts_ms"] - level_start) / 1000
+                    t["time_s"] += (clock_ms(e["ts_ms"]) - level_start) / 1000
             level_start = e["ts_ms"]  # the next level's clock starts now
             if typ == "level_done":
                 finished = t["levels_done"] >= t["levels"]
@@ -165,7 +182,7 @@ def replay(events: list[dict], tasks: list[dict], settings: dict | None, now_ms:
                 t["state"] = "done" if typ == "level_done" else "skipped"
                 cur = next_task(cur + 1)
                 if cur is None:
-                    mode, mode_since = "done", e["ts_ms"]
+                    mode, mode_since, paused_from = "done", e["ts_ms"], None
                     kind = "session" if kind else None
             if kind:
                 celebrate = {"kind": kind, "event_id": e["id"], "ts_ms": e["ts_ms"], "task_id": t["id"],
@@ -176,7 +193,7 @@ def replay(events: list[dict], tasks: list[dict], settings: dict | None, now_ms:
                 v["rings"] = max(0, v["rings"] - amount)
                 used += amount
         elif typ == "session_ended" and status != "ended":
-            status, mode, mode_since = "ended", "ended", e["ts_ms"]
+            status, mode, mode_since, paused_from = "ended", "ended", e["ts_ms"], None
 
     if t_prev is not None:
         advance(v, mode, rates(), (now_ms - t_prev) / 1000)
@@ -186,6 +203,7 @@ def replay(events: list[dict], tasks: list[dict], settings: dict | None, now_ms:
         "status": status,
         "mode": mode,
         "mode_since_ms": mode_since,
+        "resume_to": paused_from,  # while paused: the mode Resume goes back to
         "server_now_ms": now_ms,
         "fog": v["fog"],
         "earned": v["earned"],
@@ -200,7 +218,9 @@ def replay(events: list[dict], tasks: list[dict], settings: dict | None, now_ms:
         "rings_used": used,
         "full_s": v["full_s"],
         # The current level's clock: rings for passing it now = floor(time left / ring_secs).
+        # stopped_ms: while paused, the moment the clock stopped (clients read it there, not at now).
         "level_clock": ({"started_ms": level_start, "secs": ts[cur]["minutes_per_level"] * 60,
-                         "ring_secs": s["ring_secs"]}
-                        if status == "active" and cur is not None and mode in ("on", "off") else None),
+                         "ring_secs": s["ring_secs"],
+                         "stopped_ms": clock_ms(now_ms) if mode == "paused" else None}
+                        if status == "active" and cur is not None and mode in ("on", "off", "paused") else None),
     }

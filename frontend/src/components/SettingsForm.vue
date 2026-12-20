@@ -18,6 +18,7 @@ const PRESETS = {
 const colorKeys = [['accent', 'App colour'], ['stroke', 'Stroke animation'], ['outline', 'Outline (trace)'], ['drawing', 'Pencil ink'], ['paper', 'Paper'], ['highlight', 'Hint highlight']]
 if (!s.colors.accent) s.colors.accent = '#2f7d5a'
 s.spelling = { case: 'fix', feedback: 'each', spare: 0, voice: 'en-GB', show_meaning: true, ...(s.spelling || {}) }
+s.reward_game = { every: 3, seconds: 90, ...(s.reward_game || {}) }
 </script>
 
 <template>
@@ -76,6 +77,12 @@ s.spelling = { case: 'fix', feedback: 'each', spare: 0, voice: 'en-GB', show_mea
     <fieldset>
       <legend>Test mode 測驗</legend>
       <label class="check"><input v-model="s.test_only" type="checkbox"> <span><b>Pure test:</b> only 寫 from memory. 看 Watch, 描 Trace and the faint outline are turned off. The stroke hint (below, under Accuracy) still flashes after the set number of misses, so your child can't get stuck; set it to 0 for no help at all.</span></label>
+      <label>📝 測驗 Test screen: a Bubble Blaster game after every this many correct answers (3 stars, at the first try or after Again; 0 = no game)
+        <input v-model.number="s.reward_game.every" type="number" min="0" max="20">
+      </label>
+      <label>Game length in seconds
+        <input v-model.number="s.reward_game.seconds" type="number" min="30" max="600" step="15" :disabled="!s.reward_game.every">
+      </label>
     </fieldset>
 
     <fieldset>

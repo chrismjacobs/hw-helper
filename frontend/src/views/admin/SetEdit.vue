@@ -7,6 +7,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { get, post, put } from '../../api.js'
 import { session } from '../../session.js'
 import AdminNav from '../../components/AdminNav.vue'
+import StrokeEditor from '../../components/StrokeEditor.vue'
 import { hasKanji, plainText, rubySegments } from '../../lib/japanese.js'
 
 const props = defineProps({ id: { type: String, default: null } })
@@ -21,6 +22,22 @@ const scanNotes = ref('')
 
 const readOnly = computed(() => s.value && s.value.owner_id && s.value.owner_id !== session.adult?.id)
 const isHanzi = (c) => /[㐀-鿿豈-﫿]/.test(c)
+
+// Stroke editor in a popup, for the 生字 and every other character in its 詞語, without leaving the
+// page (unsaved set edits stay). Stroke changes save on their own, not with the set.
+const strokeChar = ref('')
+const strokeNote = ref('')
+const strokeErr = ref('')
+const otherChars = (w, item) => [...new Set([...w.word].filter((c) => isHanzi(c) && c !== item.char))]
+async function openStrokes(c) {
+  strokeErr.value = ''
+  try {
+    // The editor sends the notice back when it saves, so start from the one already stored.
+    const { overrides } = await get('/char-overrides')
+    strokeNote.value = overrides.find((o) => o.char === c)?.note || ''
+    strokeChar.value = c
+  } catch (e) { strokeErr.value = `Could not open the stroke editor: ${e.message}` }
+}
 
 function blankItem() { return { char: '', zhuyin: '', meaning: '', words: [blankWord(), blankWord()] } }
 function blankWord() { return { word: '', zhuyin: [], meaning: '' } }
@@ -259,8 +276,8 @@ onMounted(async () => {
             <button class="pill small" title="Move down" @click="move(s.items, i, 1)">↓</button>
             <button class="pill small danger" @click="s.items.splice(i, 1)">✕</button>
           </div>
-          <router-link v-if="isHanzi(item.char)" class="pill small" :to="`/admin/strokes?char=${encodeURIComponent(item.char)}`"
-                       title="Redraw this character's strokes (opens Stroke notes; save the set first)">✏️ 筆順</router-link>
+          <button v-if="isHanzi(item.char)" class="pill small" title="Redraw this character's strokes"
+                  @click="openStrokes(item.char)">✏️ 筆順</button>
           <span v-if="item.uncertain" class="badge">⚠ check</span>
         </div>
 
@@ -273,6 +290,10 @@ onMounted(async () => {
             </label>
           </div>
           <label class="grow">Meaning <input v-model="w.meaning" maxlength="200" :disabled="readOnly" :placeholder="w._busy ? 'Looking up…' : ''"></label>
+          <div v-if="otherChars(w, item).length" class="row strk">
+            <button v-for="c in otherChars(w, item)" :key="c" class="pill small zh"
+                    :title="`Redraw the strokes of ${c}`" @click="openStrokes(c)">✏️ {{ c }}</button>
+          </div>
           <button v-if="!readOnly" class="pill small danger" @click="item.words.splice(j, 1)">✕</button>
           <span v-if="w.uncertain" class="badge" :title="w.note">⚠ {{ w.note || 'check' }}</span>
         </div>
@@ -426,6 +447,13 @@ onMounted(async () => {
       <p v-if="isZh" class="muted small">Meanings from <a href="https://cc-cedict.org/" target="_blank" rel="noopener">CC-CEDICT</a>
         (<a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a>).</p>
     </template>
+
+    <p v-if="strokeErr" class="error">{{ strokeErr }}</p>
+    <div v-if="strokeChar" class="stroke-modal" @click.self="strokeChar = ''">
+      <div class="card stroke-sheet">
+        <StrokeEditor :key="strokeChar" :char="strokeChar" :note="strokeNote" @close="strokeChar = ''" />
+      </div>
+    </div>
   </div>
 </template>
 
@@ -439,6 +467,9 @@ onMounted(async () => {
 .wordin { width: 150px; font-size: 24px }
 .word { padding-left: 24px; align-items: end }
 .zys { display: flex; gap: 6px; flex-wrap: wrap }
+.strk { gap: 4px }
+.stroke-modal { position: fixed; inset: 0; background: #0006; display: grid; place-items: center; padding: 12px; z-index: 30; overflow: auto }
+.stroke-sheet { max-width: 900px; width: 100%; max-height: calc(100vh - 24px); overflow: auto }
 .tools { margin-left: auto }
 .warn { border-left: 6px solid var(--star); margin-bottom: 14px }
 .reading { margin: 14px 0; display: flex; flex-direction: column; gap: 12px }

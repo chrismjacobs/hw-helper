@@ -152,6 +152,7 @@ function charSize(n) {
 }
 
 const isOff = computed(() => mode.value === 'off')
+const isPaused = computed(() => mode.value === 'paused')
 const recovering = computed(() => mode.value === 'on' && vals.fog > 0.005)
 const showMark = computed(() => vals.shown < vals.earned - 0.01)
 
@@ -159,7 +160,7 @@ const pose = computed(() => {
   const c = celebrating.value
   if (c) return c.kind === 'session' ? 'allDone' : 'cheering'
   if (mode.value === 'done') return 'allDone'
-  if (isOff.value) return 'waiting'
+  if (isOff.value || isPaused.value) return 'waiting'
   if (recovering.value) return 'determined'
   return 'working'
 })
@@ -170,6 +171,7 @@ const noteKey = computed(() => {
   if (blank.value) return 'idle'
   if (status.value === 'setup') return 'setup'
   if (mode.value === 'done') return 'session'
+  if (isPaused.value) return 'paused'
   return { waiting: 'waiting', determined: 'recovering' }[pose.value] || 'working'
 })
 const note = ref('')

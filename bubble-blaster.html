@@ -87,9 +87,9 @@ function pop(b,drops){
     for(const d of[-1,1])S.bubbles.push({x:b.x+d*r*.5,y:b.y,vx:d*rnd(70,120),vy:-220,r,hp,max:hp,c:b.c});
   }
   if(!drops)return;
-  const p=Math.random(),pc=S.power<4?.16:.1;
+  const p=Math.random(),pc=S.power<4?.12:.07;
   if(p<pc)S.drops.push({x:b.x,y:b.y,k:'power'});
-  else if(p<pc+.03&&S.lives<5)S.drops.push({x:b.x,y:b.y,k:'heart'});
+  else if(p<pc+.05&&S.lives<5)S.drops.push({x:b.x,y:b.y,k:'heart'});
   else if(p<pc+.4)S.drops.push({x:b.x,y:b.y,k:FRUIT[Math.floor(Math.random()*3)]});
 }
 

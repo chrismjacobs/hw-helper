@@ -7,6 +7,7 @@ import { api, ApiError } from '../api.js'
 import * as idb from './db.js'
 import { uuid } from './util.js'
 import { clipUrl, setClips } from './voices.js'
+import { flushShopUses, resetShop } from './shop.js'
 
 export const offline = reactive({
   loaded: false,
@@ -136,6 +137,7 @@ export async function sync() {
   try {
     await flushSettings()
     await flushOutbox()
+    await flushShopUses()
     await fetchBundle()
     cacheAudio().catch(() => {}) // in the background; retried at the next sync
     offline.lastSync = new Date().toISOString()
@@ -185,6 +187,7 @@ export async function saveSettingsOnDevice(settings, parentPin) {
 export async function signOutDevice() {
   await idb.clearAll()
   Object.assign(offline, { bundle: null, best: {}, pending: 0, lastSync: null })
+  resetShop()
   setClips([])
 }
 

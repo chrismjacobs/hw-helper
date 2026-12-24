@@ -19,6 +19,7 @@ const colorKeys = [['accent', 'App colour'], ['stroke', 'Stroke animation'], ['o
 if (!s.colors.accent) s.colors.accent = '#2f7d5a'
 s.spelling = { case: 'fix', feedback: 'each', spare: 0, voice: 'en-GB', show_meaning: true, ...(s.spelling || {}) }
 s.reward_game = { every: 3, seconds: 90, ...(s.reward_game || {}) }
+s.reward_game.prices = { bomb: 50, shield: 60, time: 80, ...(s.reward_game.prices || {}) }
 </script>
 
 <template>
@@ -82,6 +83,16 @@ s.reward_game = { every: 3, seconds: 90, ...(s.reward_game || {}) }
       </label>
       <label>Game length in seconds
         <input v-model.number="s.reward_game.seconds" type="number" min="30" max="600" step="15" :disabled="!s.reward_game.every">
+      </label>
+      <p class="muted">🛒 Shop prices in Homework Quest rings. Your child buys these on the Test start screen (one of each, kept until used) and taps them during the game.</p>
+      <label>💣 Bomb (pops every bubble)
+        <input v-model.number="s.reward_game.prices.bomb" type="number" min="1" max="10000" :disabled="!s.reward_game.every">
+      </label>
+      <label>🛡 Force field (7 seconds)
+        <input v-model.number="s.reward_game.prices.shield" type="number" min="1" max="10000" :disabled="!s.reward_game.every">
+      </label>
+      <label>⏱ +30 seconds of game time
+        <input v-model.number="s.reward_game.prices.time" type="number" min="1" max="10000" :disabled="!s.reward_game.every">
       </label>
     </fieldset>
 

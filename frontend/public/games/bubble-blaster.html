@@ -32,8 +32,13 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 #ov small{display:block;margin-top:14px;opacity:.7;font-size:14px}
 button{font:inherit;font-weight:800;font-size:20px;min-height:48px;padding:8px 30px;border:0;border-radius:999px;background:var(--acc);color:#1a1200;cursor:pointer}
 button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+#helpers{position:absolute;top:10px;right:10px;display:flex;gap:10px}
+#helpers[hidden],#helpers button[hidden]{display:none}
+#helpers button{width:64px;height:64px;min-height:0;padding:0;font-size:32px;line-height:1;background:rgba(255,255,255,.16);border:3px solid var(--acc);box-shadow:0 0 14px rgba(255,207,58,.45)}
+#helpers button:disabled{opacity:.25;border-color:#9aa6c8;box-shadow:none;cursor:default}
 </style>
 <div id="stage"><canvas id="c"></canvas>
+<div id="helpers" hidden><button id="it-bomb" hidden aria-label="Use the bomb">💣</button><button id="it-shield" hidden aria-label="Use the force field">🛡</button><button id="it-time" hidden aria-label="Add 30 seconds">⏱</button></div>
 <div id="ov"><div><h2 id="ovT">Bubble Blaster</h2><p id="ovP">Drag to fly your rocket. It fires by itself. Catch fruit for points and stars to power up. Don't let a bubble hit you!</p><button id="go">Play</button><button id="back" hidden>Back 回去</button><small id="ovB">Best: <span id="best">0</span> · Keyboard: arrows or WASD</small></div></div>
 </div></div>
 <script>
@@ -67,7 +72,7 @@ const G=230;
 let S=null,keys={},last=0;
 
 function reset(){
-  S={t:0,score:0,lives:3,power:0,ship:{x:W/2,y:H-70,tx:W/2,ty:H-70},bubbles:[],bullets:[],drops:[],parts:[],texts:[],spawnT:.5,fireT:0,inv:0,shake:0,on:true};
+  S={t:0,score:0,lives:3,power:0,ship:{x:W/2,y:H-70,tx:W/2,ty:H-70},bubbles:[],bullets:[],drops:[],parts:[],texts:[],spawnT:.5,fireT:0,inv:0,shake:0,bombT:8,flash:0,shield:0,shieldT:15,on:true};
   hud();
 }
 const scale=()=>1+Math.min(S.power,22)*.09;
@@ -96,6 +101,10 @@ function pop(b,drops){
     for(const d of[-1,1])S.bubbles.push({x:b.x+d*r*.5,y:b.y,vx:d*rnd(70,120),vy:-220,r,hp,max:hp,c:b.c});
   }
   if(!drops)return;
+  // force field: rare, at most one every SHIELD_GAP seconds
+  if(S.shieldT<=0&&S.shield<=0&&false&&Math.random()<.03&&!S.drops.some(d=>d.k==='shield')){
+    S.drops.push({x:b.x,y:b.y,k:'shield'});S.shieldT=SHIELD_GAP;return;
+  }
   const p=Math.random(),pc=S.power<4?.12:.07;
   if(p<pc)S.drops.push({x:b.x,y:b.y,k:'power'});
   else if(p<pc+.05&&S.lives<5)S.drops.push({x:b.x,y:b.y,k:'heart'});
@@ -103,6 +112,17 @@ function pop(b,drops){
 }
 
 function say(x,y,txt,c){S.texts.push({x,y,txt,c,l:1})}
+
+// Bomb: offered when the screen gets crowded. Small bubbles vanish and leave
+// their prizes; bigger ones split into smaller bubbles (as in a normal pop).
+const CROWD=22,BOMB_GAP=12;
+const SHIELD_GAP=20,SHIELD_TIME=7;
+function blast(){
+  for(const b of S.bubbles.filter(b=>b.hp>0)){b.hp=0;pop(b,b.r<26)}
+  S.bubbles=S.bubbles.filter(b=>b.hp>0);
+  S.flash=.45;S.shake=.5;S.inv=Math.max(S.inv,1);
+  say(W/2,H*.45,'BOOM! 全部爆破！','#ff9a3c');
+}
 
 function update(dt){
   S.t+=dt;
@@ -124,6 +144,13 @@ function update(dt){
   // spawn
   S.spawnT-=dt;
   if(S.spawnT<=0){spawn();S.spawnT=Math.max(.3,2.1-S.t*.022)}
+  // bomb
+  S.bombT-=dt;
+  S.shieldT-=dt;
+  if(S.shield>0)S.shield-=dt;
+  if(false&&S.bombT<=0&&S.bubbles.length>=CROWD&&!S.drops.some(d=>d.k==='bomb')){
+    S.drops.push({x:rnd(40,W-40),y:-20,k:'bomb'});S.bombT=BOMB_GAP;
+  }
 
   for(const b of S.bullets){b.x+=b.vx*dt;b.y+=b.vy*dt}
   S.bullets=S.bullets.filter(b=>b.y>-20&&b.x>-20&&b.x<W+20&&!b.dead);
@@ -143,8 +170,10 @@ function update(dt){
   // ship hits
   if(S.inv>0)S.inv-=dt;
   for(const b of S.bubbles){
-    if(b.hp<=0||S.inv>0)continue;
+    if(b.hp<=0)continue;
     const dx=sh.x-b.x,dy=sh.y-b.y;
+    if(S.shield>0){if(dx*dx+dy*dy<(b.r+R*1.7)**2){b.hp=0;pop(b,true);S.shake=Math.max(S.shake,.12)}continue}
+    if(S.inv>0)continue;
     if(dx*dx+dy*dy<(b.r+R*.72)**2){b.hp=0;pop(b,false);S.lives--;S.inv=2;S.shake=.35;say(sh.x,sh.y-40,'Ouch!','#ff5d8f');hud();if(S.lives<=0)end()}
   }
   S.bubbles=S.bubbles.filter(b=>b.hp>0);
@@ -152,11 +181,13 @@ function update(dt){
 
   // drops
   for(const d of S.drops){
-    d.y+=150*dt;
+    d.y+=(d.k==='bomb'?110:150)*dt;
     const dx=sh.x-d.x,dy=sh.y-d.y;
     if(dx*dx+dy*dy<(R+16)**2){
       d.got=true;
-      if(d.k==='power'){S.power++;say(d.x,d.y,'Power up!','#ffcf3a')}
+      if(d.k==='bomb')blast();
+      else if(d.k==='shield'){S.shield=SHIELD_TIME;say(d.x,d.y,'Force field! 防護罩！','#4fd1ff')}
+      else if(d.k==='power'){S.power++;say(d.x,d.y,'Power up!','#ffcf3a')}
       else if(d.k==='heart'){S.lives++;say(d.x,d.y,'+1 life','#ff5d8f')}
       else{S.score+=100;say(d.x,d.y,'+100','#fff')}
       hud();
@@ -169,6 +200,7 @@ function update(dt){
   for(const t of S.texts){t.y-=40*dt;t.l-=dt}
   S.texts=S.texts.filter(t=>t.l>0);
   if(S.shake>0)S.shake-=dt;
+  if(S.flash>0)S.flash-=dt;
   $('score').textContent=S.score;
 }
 
@@ -189,7 +221,20 @@ function circle(x,y,r,c){ctx.beginPath();ctx.arc(x,y,r,0,6.283);ctx.fillStyle=c;
 
 function drawDrop(d){
   const {x,y}=d;
-  if(d.k==='power'){
+  if(d.k==='shield'){
+    const pulse=.5+.5*Math.sin(performance.now()/150);
+    circle(x,y,20+pulse*3,'rgba(79,209,255,'+(.15+pulse*.2)+')');
+    ctx.beginPath();ctx.moveTo(x,y-13);ctx.lineTo(x+11,y-8);ctx.quadraticCurveTo(x+11,y+7,x,y+14);ctx.quadraticCurveTo(x-11,y+7,x-11,y-8);ctx.closePath();
+    ctx.fillStyle='#4fd1ff';ctx.fill();ctx.lineWidth=2;ctx.strokeStyle='#e9fbff';ctx.stroke();
+    ctx.beginPath();ctx.moveTo(x,y-8);ctx.lineTo(x,y+9);ctx.strokeStyle='rgba(255,255,255,.8)';ctx.stroke();
+  }else if(d.k==='bomb'){
+    const pulse=.5+.5*Math.sin(performance.now()/120);
+    circle(x,y,24+pulse*4,'rgba(255,90,60,'+(.18+pulse*.2)+')');
+    circle(x,y+2,14,'#2a2f45');circle(x-5,y-3,4,'rgba(255,255,255,.35)');
+    ctx.fillStyle='#6b7390';ctx.fillRect(x-4,y-15,8,5);
+    ctx.strokeStyle='#c9a86a';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x,y-15);ctx.quadraticCurveTo(x+4,y-22,x+9,y-21);ctx.stroke();
+    starPath(x+10,y-22,4+pulse*3,6);ctx.fillStyle=pulse>.5?'#ffe066':'#ff9a1f';ctx.fill();
+  }else if(d.k==='power'){
     circle(x,y,17,'rgba(255,207,58,.25)');
     starPath(x,y,13);ctx.fillStyle='#ffcf3a';ctx.fill();ctx.lineWidth=2;ctx.strokeStyle='#8a5a00';ctx.stroke();
   }else if(d.k==='heart'){
@@ -250,9 +295,19 @@ function draw(){
     for(const p of S.parts){ctx.globalAlpha=Math.max(0,p.l*2);circle(p.x,p.y,3,p.c)}
     ctx.globalAlpha=1;
     drawShip();
+    if(S.shield>0&&!(S.shield<1.5&&Math.floor(S.shield*8)%2)){
+      const sh=S.ship,rr=shipR()*1.7,t=performance.now()/1000;
+      const gs=ctx.createRadialGradient(sh.x,sh.y,rr*.5,sh.x,sh.y,rr);
+      gs.addColorStop(0,'rgba(79,209,255,0)');gs.addColorStop(1,'rgba(79,209,255,.35)');
+      circle(sh.x,sh.y,rr,gs);
+      ctx.lineWidth=3;ctx.strokeStyle='rgba(180,240,255,.9)';
+      ctx.setLineDash([10,7]);ctx.lineDashOffset=-t*40;
+      ctx.beginPath();ctx.arc(sh.x,sh.y,rr,0,6.283);ctx.stroke();ctx.setLineDash([]);
+    }
     ctx.textAlign='center';ctx.font='800 20px Fredoka,"Baloo 2",sans-serif';
     for(const t of S.texts){ctx.globalAlpha=Math.max(0,t.l);ctx.fillStyle=t.c;ctx.fillText(t.txt,t.x,t.y)}
     ctx.globalAlpha=1;
+    if(S.flash>0){ctx.fillStyle='rgba(255,240,200,'+Math.min(.7,S.flash*1.6)+')';ctx.fillRect(-10,-10,W+20,H+20)}
   }
   ctx.restore();
 }
@@ -274,6 +329,29 @@ addEventListener('keyup',e=>{const k=e.key.length===1?e.key.toLowerCase():e.key;
 document.addEventListener('visibilitychange',()=>{last=performance.now();keys={}});
 function play(){if(LIMIT&&left<=0)return;resize();reset();$('ov').classList.add('hide');last=performance.now()}
 $('go').addEventListener('click',play);
+
+// ---------- shop helpers ----------
+// ?items=bomb,shield,time: bought with rings in the app. A button each at the top of the stage,
+// usable once in this round (over all its games); the app is told so it is used up.
+const ITEMS=(new URLSearchParams(location.search).get('items')||'').split(',')
+  .filter((k,i,a)=>['bomb','shield','time'].includes(k)&&a.indexOf(k)===i&&(k!=='time'||LIMIT));
+const usedItems=new Set();
+function useHelper(k){
+  if(!S||!S.on||usedItems.has(k))return;
+  usedItems.add(k);$('it-'+k).disabled=true;
+  if(k==='bomb')blast();
+  else if(k==='shield'){S.shield=SHIELD_TIME;say(S.ship.x,S.ship.y-50,'Force field! 防護罩！','#4fd1ff')}
+  else{left+=30;showTime();say(W/2,H*.3,'+30 seconds! 加時！','#7dff8a')}
+  if(embedded)window.parent.postMessage({source:'bubble-blaster',type:'used',item:k},location.origin);
+}
+if(ITEMS.length){
+  $('helpers').hidden=false;
+  for(const k of ITEMS){const b=$('it-'+k);b.hidden=false;b.addEventListener('click',()=>useHelper(k))}
+  // Taps on the buttons must not steer the rocket.
+  for(const ev of['pointerdown','pointermove'])$('helpers').addEventListener(ev,e=>e.stopPropagation());
+  const names={bomb:'💣 bomb',shield:'🛡 force field',time:'⏱ +30 s'};
+  $('ovP').textContent+=' Your helpers: '+ITEMS.map(k=>names[k]).join(', ')+'. Tap one at the top to use it. 按上方的按鈕使用道具！';
+}
 }
 </script>
 </body></html>

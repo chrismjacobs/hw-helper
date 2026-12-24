@@ -18,6 +18,7 @@ import * as snd from '../../lib/sound.js'
 import { canSpeak, speakWith, stopSpeaking } from '../../lib/voices.js'
 import { speakEn, spellStars } from '../../lib/english.js'
 import { preloadSetWords } from '../../lib/clips.js'
+import { SHOP_ITEMS, buyItem, heldItems, refreshShop, shop, useItem } from '../../lib/shop.js'
 
 const props = defineProps({ setId: { type: String, required: true } })
 const router = useRouter()
@@ -32,6 +33,14 @@ const settings = computed(() => {
 const isEn = computed(() => set.value?.lang === 'en')
 const voice = computed(() => settings.value?.spelling?.voice || 'en-GB')
 const reward = computed(() => ({ every: 3, seconds: 90, ...(settings.value?.reward_game || {}) }))
+// Bubble Blaster shop (start screen): prices from the server, else the device's settings copy.
+const prices = computed(() => shop.prices || reward.value.prices || { bomb: 50, shield: 60, time: 80 })
+const online = ref(navigator.onLine)
+const onNet = () => { online.value = navigator.onLine; if (online.value) refreshShop() }
+window.addEventListener('online', onNet)
+window.addEventListener('offline', onNet)
+onBeforeUnmount(() => { window.removeEventListener('online', onNet); window.removeEventListener('offline', onNet) })
+async function buy(k) { if (await buyItem(k)) snd.ding() }
 
 function sayWord(text) {
   if (!text) return
@@ -232,7 +241,8 @@ function next() {
   startTarget()
 }
 
-function playGame() { gameReady.value = false; game.value = true }
+const gameItems = ref([]) // shop helpers held when this round opened
+function playGame() { gameItems.value = heldItems(); gameReady.value = false; game.value = true }
 function gameOver() { game.value = false; next() }
 
 // --- results ------------------------------------------------------------------------------------
@@ -250,6 +260,7 @@ onMounted(() => {
   if (!set.value) { router.replace('/'); return }
   if (!['zh', 'en'].includes(set.value.lang || 'zh')) { router.replace(`/japanese/${props.setId}`); return }
   preloadSetWords(set.value)
+  refreshShop()
 })
 </script>
 
@@ -276,6 +287,23 @@ onMounted(() => {
       <label class="check"><input v-model="shuffleOn" type="checkbox"> 🔀 Random order 隨機順序</label>
       <p class="muted">{{ allTargets.length }} {{ isEn ? 'spelling words 個英文單字' : kind === 'char' ? 'characters 個字' : 'words 個詞語' }}
         <template v-if="reward.every"> · 🎮 Bubble Blaster after every {{ reward.every }} correct!</template></p>
+      <section v-if="reward.every" class="shop" aria-label="Bubble Blaster shop">
+        <h3 class="zh">🛒 Bubble Blaster shop 商店
+          <span class="rings" title="Golden rings 金環"><span class="ring" aria-hidden="true"></span>{{ shop.rings ?? '–' }}</span></h3>
+        <div class="shelf">
+          <div v-for="it in SHOP_ITEMS" :key="it.key" class="ware" :class="{ have: shop.items[it.key] }">
+            <span class="icon" aria-hidden="true">{{ it.icon }}</span>
+            <b class="zh">{{ it.name }}</b>
+            <span class="muted zh about">{{ it.about }}</span>
+            <span v-if="shop.items[it.key]" class="got zh">✔ Ready 已擁有</span>
+            <button v-else class="pill" :disabled="!online || shop.busy || shop.rings == null || shop.rings < prices[it.key]"
+                    :aria-label="`Buy for ${prices[it.key]} rings`" @click="buy(it.key)"><span class="ring" aria-hidden="true"></span>{{ prices[it.key] }}</button>
+          </div>
+        </div>
+        <p v-if="!online" class="muted zh small">The shop needs Wi-Fi. Items you have still work. 商店需要網路，已有的道具還能用。</p>
+        <p v-else-if="shop.error" class="err zh" role="alert">{{ shop.error }}</p>
+        <p v-else class="muted zh small">One of each. Tap its button at the top of the game to use it. 每種一個，在遊戲上方按按鈕使用。</p>
+      </section>
       <button class="pill primary big" :disabled="!allTargets.length" @click="begin(allTargets)">Start 開始 →</button>
     </section>
 
@@ -369,7 +397,7 @@ onMounted(() => {
       </div>
     </section>
 
-    <RewardGame v-if="game" :seconds="reward.seconds" @close="gameOver" />
+    <RewardGame v-if="game" :seconds="reward.seconds" :items="gameItems" @used="useItem" @close="gameOver" />
   </div>
 </template>
 
@@ -430,4 +458,18 @@ main.en { display: flex; flex-direction: column; gap: 18px; max-width: 1200px }
 .meaning { font-size: 28px; color: var(--soft) }
 .ans.en { font: 600 30px/1.2 Fredoka, system-ui, sans-serif; color: var(--red) }
 .small { font-size: 14px; text-align: center }
+.shop { width: 100%; background: var(--card); border-radius: 18px; padding: 14px 16px; box-shadow: 0 2px 0 var(--line) }
+.shop h3 { margin: 0 0 10px; display: flex; justify-content: center; align-items: center; gap: 14px; flex-wrap: wrap }
+.rings { display: inline-flex; align-items: center; font-weight: 700; color: #b8860b }
+.ring { display: inline-block; width: 18px; height: 18px; border-radius: 50%; border: 4px solid #f2b705; box-shadow: inset 0 0 0 1px #c98f00, 0 0 0 1px #c98f00; margin-right: 6px; vertical-align: -3px }
+.shelf { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px }
+.ware { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 6px; border-radius: 14px; border: 2px solid var(--line) }
+.ware.have { border-color: var(--green) }
+.ware .icon { font-size: 40px; line-height: 1.1 }
+.ware .about { font-size: 14px; line-height: 1.2 }
+.ware .pill { min-height: 48px; font-size: 20px; margin-top: 4px }
+.got { color: var(--green); font-weight: 700; min-height: 48px; display: flex; align-items: center }
+.err { color: var(--red); margin: 8px 0 0 }
+.shop p { margin: 8px 0 0 }
+@media (max-width: 560px) { .shelf { grid-template-columns: minmax(0, 1fr) } }
 </style>

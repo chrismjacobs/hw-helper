@@ -25,6 +25,9 @@ class QuestProfile(db.Model):
     display_token: Mapped[str] = mapped_column(String(64), unique=True, default=new_token)
     # Golden rings banked from finished sessions (a running session starts from this; see replay.py).
     rings: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    # Bubble Blaster shop: helpers bought with rings and not used yet, item -> purchase id (one of
+    # each at most; kept until used, across tests). See api/shop.py.
+    shop_items: Mapped[dict[str, Any]] = mapped_column(JSONType, default=dict)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
 
 

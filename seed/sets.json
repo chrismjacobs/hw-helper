@@ -1112,6 +1112,305 @@
      ]
     }
    ]
+  },
+  {
+   "title": "第十一課 幸福湯圓",
+   "unit": 11,
+   "items": [
+    {
+     "char": "湯",
+     "zhuyin": "ㄊㄤ",
+     "meaning": "soup",
+     "sort": 0,
+     "words": [
+      {
+       "word": "湯圓",
+       "zhuyin": [
+        "ㄊㄤ",
+        "ㄩㄢˊ"
+       ],
+       "meaning": "tangyuan, sweet rice balls"
+      }
+     ]
+    },
+    {
+     "char": "今",
+     "zhuyin": "ㄐㄧㄣ",
+     "meaning": "now, today",
+     "sort": 1,
+     "words": [
+      {
+       "word": "今天",
+       "zhuyin": [
+        "ㄐㄧㄣ",
+        "ㄊㄧㄢ"
+       ],
+       "meaning": "today"
+      }
+     ]
+    },
+    {
+     "char": "至",
+     "zhuyin": "ㄓˋ",
+     "meaning": "to arrive; extreme",
+     "sort": 2,
+     "words": [
+      {
+       "word": "冬至",
+       "zhuyin": [
+        "ㄉㄨㄥ",
+        "ㄓˋ"
+       ],
+       "meaning": "the winter solstice"
+      }
+     ]
+    },
+    {
+     "char": "妹",
+     "zhuyin": "ㄇㄟˋ",
+     "meaning": "younger sister",
+     "sort": 3,
+     "words": [
+      {
+       "word": "妹妹",
+       "zhuyin": [
+        "ㄇㄟˋ",
+        "˙ㄇㄟ"
+       ],
+       "meaning": "younger sister"
+      }
+     ]
+    },
+    {
+     "char": "升",
+     "zhuyin": "ㄕㄥ",
+     "meaning": "to rise",
+     "sort": 4,
+     "words": [
+      {
+       "word": "升起",
+       "zhuyin": [
+        "ㄕㄥ",
+        "ㄑㄧˇ"
+       ],
+       "meaning": "to rise up"
+      }
+     ]
+    },
+    {
+     "char": "陽",
+     "zhuyin": "ㄧㄤˊ",
+     "meaning": "sun, sunshine",
+     "sort": 5,
+     "words": [
+      {
+       "word": "太陽",
+       "zhuyin": [
+        "ㄊㄞˋ",
+        "ㄧㄤˊ"
+       ],
+       "meaning": "the sun"
+      }
+     ]
+    },
+    {
+     "char": "因",
+     "zhuyin": "ㄧㄣ",
+     "meaning": "cause, reason",
+     "sort": 6,
+     "words": [
+      {
+       "word": "因為",
+       "zhuyin": [
+        "ㄧㄣ",
+        "ㄨㄟˋ"
+       ],
+       "meaning": "because"
+      }
+     ]
+    },
+    {
+     "char": "期",
+     "zhuyin": "ㄑㄧˊ",
+     "meaning": "period; to hope",
+     "sort": 7,
+     "words": [
+      {
+       "word": "期待",
+       "zhuyin": [
+        "ㄑㄧˊ",
+        "ㄉㄞˋ"
+       ],
+       "meaning": "to look forward to"
+      }
+     ]
+    },
+    {
+     "char": "盯",
+     "zhuyin": "ㄉㄧㄥ",
+     "meaning": "to stare at",
+     "sort": 8,
+     "words": [
+      {
+       "word": "盯著",
+       "zhuyin": [
+        "ㄉㄧㄥ",
+        "˙ㄓㄜ"
+       ],
+       "meaning": "staring at"
+      }
+     ]
+    },
+    {
+     "char": "米",
+     "zhuyin": "ㄇㄧˇ",
+     "meaning": "rice",
+     "sort": 9,
+     "words": [
+      {
+       "word": "糯米團",
+       "zhuyin": [
+        "ㄋㄨㄛˋ",
+        "ㄇㄧˇ",
+        "ㄊㄨㄢˊ"
+       ],
+       "meaning": "sticky rice dough"
+      }
+     ]
+    },
+    {
+     "char": "團",
+     "zhuyin": "ㄊㄨㄢˊ",
+     "meaning": "ball, lump; group",
+     "sort": 10,
+     "words": [
+      {
+       "word": "糯米團",
+       "zhuyin": [
+        "ㄋㄨㄛˋ",
+        "ㄇㄧˇ",
+        "ㄊㄨㄢˊ"
+       ],
+       "meaning": "sticky rice dough"
+      }
+     ]
+    },
+    {
+     "char": "粉",
+     "zhuyin": "ㄈㄣˇ",
+     "meaning": "powder; pink",
+     "sort": 11,
+     "words": [
+      {
+       "word": "芝麻粉",
+       "zhuyin": [
+        "ㄓ",
+        "ㄇㄚˊ",
+        "ㄈㄣˇ"
+       ],
+       "meaning": "sesame powder"
+      }
+     ]
+    },
+    {
+     "char": "南",
+     "zhuyin": "ㄋㄢˊ",
+     "meaning": "south",
+     "sort": 12,
+     "words": [
+      {
+       "word": "南瓜粉",
+       "zhuyin": [
+        "ㄋㄢˊ",
+        "ㄍㄨㄚ",
+        "ㄈㄣˇ"
+       ],
+       "meaning": "pumpkin powder"
+      }
+     ]
+    },
+    {
+     "char": "黃",
+     "zhuyin": "ㄏㄨㄤˊ",
+     "meaning": "yellow",
+     "sort": 13,
+     "words": [
+      {
+       "word": "黃色",
+       "zhuyin": [
+        "ㄏㄨㄤˊ",
+        "ㄙㄜˋ"
+       ],
+       "meaning": "yellow"
+      }
+     ]
+    },
+    {
+     "char": "真",
+     "zhuyin": "ㄓㄣ",
+     "meaning": "real, true; really",
+     "sort": 14,
+     "words": [
+      {
+       "word": "真是",
+       "zhuyin": [
+        "ㄓㄣ",
+        "ㄕˋ"
+       ],
+       "meaning": "really, truly"
+      }
+     ]
+    },
+    {
+     "char": "呵",
+     "zhuyin": "ㄏㄜ",
+     "meaning": "sound of laughter",
+     "sort": 15,
+     "words": [
+      {
+       "word": "笑呵呵",
+       "zhuyin": [
+        "ㄒㄧㄠˋ",
+        "ㄏㄜ",
+        "ㄏㄜ"
+       ],
+       "meaning": "laughing happily"
+      }
+     ]
+    },
+    {
+     "char": "接",
+     "zhuyin": "ㄐㄧㄝ",
+     "meaning": "to receive; to continue",
+     "sort": 16,
+     "words": [
+      {
+       "word": "接著",
+       "zhuyin": [
+        "ㄐㄧㄝ",
+        "˙ㄓㄜ"
+       ],
+       "meaning": "next, then"
+      }
+     ]
+    },
+    {
+     "char": "牛",
+     "zhuyin": "ㄋㄧㄡˊ",
+     "meaning": "cow, ox",
+     "sort": 17,
+     "words": [
+      {
+       "word": "小牛",
+       "zhuyin": [
+        "ㄒㄧㄠˇ",
+        "ㄋㄧㄡˊ"
+       ],
+       "meaning": "a calf, a little cow"
+      }
+     ]
+    }
+   ]
   }
  ],
  "notes": [

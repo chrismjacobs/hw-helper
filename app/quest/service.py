@@ -96,13 +96,20 @@ def end_session(sess: QuestSession, prof: QuestProfile, source: str = "remote", 
     sess.status, sess.ended_at = "ended", utcnow()
 
 
+def ring_balance(student: Student) -> int:
+    """Rings the student has now: the running session's replayed balance, else the bank."""
+    prof = profile_for(student)
+    sess = current_session(student.id)
+    return replay_session(sess, prof.settings, now_ms())["rings"] if sess else (prof.rings or 0)
+
+
 def use_rings(student: Student, amount: int, note: str) -> dict:
     """Take rings off the total for a reward. During a session it's an event in the log (the
     replayed balance drops at once); otherwise it comes straight off the bank. Returns the snapshot."""
     with _lock:
         prof = profile_for(student)
         sess = current_session(student.id)
-        balance = replay_session(sess, prof.settings, now_ms())["rings"] if sess else (prof.rings or 0)
+        balance = ring_balance(student)
         if amount > balance:
             raise ValueError(f"Only {balance} rings to use.")
         if sess is not None:

@@ -33,6 +33,9 @@ export default defineConfig({
         navigateFallback: '/index.html',
         navigateFallbackDenylist: [/^\/api\//, /^\/socket\.io/, /^\/games\//], // games: own precached pages (iframe)
         cleanupOutdatedCaches: true,
+        // The reward game is opened as /games/bubble-blaster.html?seconds=90&items=bomb: serve the
+        // precached page whatever its options, so it opens offline.
+        ignoreURLParametersMatching: [/^utm_/, /^fbclid$/, /^seconds$/, /^items$/],
         runtimeCaching: [
           {
             // Recorded read-aloud clips, saved ahead of time by lib/offline.js (cacheAudio). Safari asks

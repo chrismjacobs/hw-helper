@@ -20,6 +20,7 @@ TAIWAN_NOTICES = {
     "隨": "左邊的「阝」在臺灣寫三畫（這裡的筆順資料是兩畫）。Left 阝 is 3 strokes in Taiwan (2 in this data). Follow the textbook.",
     "著": "上面的「艹」在臺灣寫四畫（這裡是三畫）。The grass radical is 4 strokes in Taiwan (3 in this data). Follow the textbook.",
     "成": "「成」的筆順在臺灣可能不同，請以課本為準。Stroke order for 成 may differ in Taiwan. Follow the textbook.",
+    "陽": "左邊的「阝」在臺灣寫三畫（這裡的筆順資料是兩畫）。Left 阝 is 3 strokes in Taiwan (2 in this data). Follow the textbook.",
     "近": "「辶」在臺灣寫四畫（這裡的筆順資料是三畫）。辶 is 4 strokes in Taiwan (3 in this data). Follow the textbook.",
     "遠": "「辶」在臺灣寫四畫（這裡的筆順資料是三畫）。辶 is 4 strokes in Taiwan (3 in this data). Follow the textbook.",
 }
@@ -182,14 +183,17 @@ def register_cli(app: Flask) -> None:
     @click.argument("char")
     @click.option("--rotate", "rotations", multiple=True, metavar="N:DEG",
                   help="Rotate stroke N (1-based) by DEG degrees about its start: + right end up, - down.")
+    @click.option("--order", default=None, metavar="N,N,...",
+                  help="Textbook stroke order as standard stroke numbers, e.g. 1,3,2,4 (applied after --rotate).")
     @click.option("--note", default=None, help="Notice shown with the character (optional).")
     @click.option("--preview", "preview_path", default=None, help="Write a before/after SVG here.")
     @click.option("--save/--no-save", default=True, help="--no-save: preview only.")
-    def strokes_adjust(char: str, rotations: tuple[str, ...], note: str | None, preview_path: str | None,
-                       save: bool):
-        """Start from the standard data for CHAR and rotate the given strokes, e.g.
-        `flask strokes adjust 腳 --rotate 3:-30 --rotate 4:30` (⺼: 點 then 挑)."""
-        from .stroke_adjust import preview_svg, rotate_strokes
+    def strokes_adjust(char: str, rotations: tuple[str, ...], order: str | None, note: str | None,
+                       preview_path: str | None, save: bool):
+        """Start from the standard data for CHAR, rotate the given strokes and/or reorder them, e.g.
+        `flask strokes adjust 腳 --rotate 3:-30 --rotate 4:30` (⺼: 點 then 挑) or
+        `flask strokes adjust 升 --order 1,3,2,4` (Taiwan: 撇 撇 橫 豎)."""
+        from .stroke_adjust import preview_svg, reorder_strokes, rotate_strokes
         from .strokes import _load_file
         base = _load_file(str(app.config["STROKE_DATA_DIR"]), char)
         if not base:
@@ -197,10 +201,16 @@ def register_cli(app: Flask) -> None:
         try:
             angles = {int(n): float(d) for n, d in (r.split(":") for r in rotations)}
             data = rotate_strokes(base, angles)
+            new_order = [int(n) for n in order.split(",")] if order else None
+            if new_order:
+                data = reorder_strokes(data, new_order)
         except ValueError as e:
             raise click.ClickException(str(e))
+        if not angles and not new_order:
+            raise click.ClickException("Give --rotate and/or --order.")
         if preview_path:
-            Path(preview_path).write_text(preview_svg(base, data, set(angles), char), encoding="utf-8")
+            moved = {i + 1 for i, n in enumerate(new_order or []) if n != i + 1}
+            Path(preview_path).write_text(preview_svg(base, data, set(angles) | moved, char), encoding="utf-8")
             click.echo(f"preview: {preview_path}")
         if save:
             o = db.session.get(CharOverride, char) or CharOverride(char=char)
@@ -209,7 +219,10 @@ def register_cli(app: Flask) -> None:
                 o.note = note or None
             db.session.add(o)
             db.session.commit()
-            click.echo(f"saved override for {char}: " + ", ".join(f"stroke {n} {d:+g}°" for n, d in angles.items()))
+            done = [f"stroke {n} {d:+g}°" for n, d in angles.items()]
+            if new_order:
+                done.append("order " + ",".join(map(str, new_order)))
+            click.echo(f"saved override for {char}: " + ", ".join(done))
 
     @strokes_group.command("reset")
     @click.argument("char")

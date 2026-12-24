@@ -271,6 +271,45 @@ def test_ring_log_and_using_rings(app, adult):
     assert len(task_rows) == 1 and not task_rows[0]["live"]
 
 
+def test_bubble_blaster_shop(app, adult):
+    st = _student(adult)
+    base = f"/api/quest/students/{st['id']}"
+    kid = app.test_client()
+    kid.get(st["login_path"])
+    s = kid.get("/api/shop").json
+    assert s == {"rings": 0, "items": {"bomb": None, "shield": None, "time": None},
+                 "prices": {"bomb": 50, "shield": 60, "time": 80}}
+    assert kid.post("/api/shop/buy", json={"item": "bomb"}).status_code == 409  # no rings yet
+    assert kid.post("/api/shop/buy", json={"item": "rocket"}).status_code == 400
+
+    # Earn rings in a quest session (~60 per quick level), then end it so they are banked.
+    adult.post(f"{base}/sessions", json={"tasks": [{"name": "生字", "levels": 3, "minutes_per_level": 2}]})
+    for t in ("session_started", "level_done", "level_done", "session_ended"):
+        adult.post(f"{base}/actions", json={"type": t, "payload": {}})
+    total = kid.get("/api/shop").json["rings"]
+    assert total >= 116
+
+    s = kid.post("/api/shop/buy", json={"item": "bomb"}).json
+    assert s["rings"] == total - 50 and s["items"]["bomb"]
+    assert kid.post("/api/shop/buy", json={"item": "bomb"}).status_code == 409  # one of each
+    assert kid.post("/api/shop/buy", json={"item": "shield"}).json["rings"] == total - 110
+    assert kid.post("/api/shop/buy", json={"item": "time"}).status_code == 409  # not enough left
+    log = adult.get(f"{base}/rings").json
+    assert [e["note"] for e in log["entries"] if e["kind"] == "use"][:2] == [
+        "Bubble Blaster: 🛡 force field", "Bubble Blaster: 💣 bomb"]
+
+    # Using: only the held purchase is cleared, so a stale or repeated "used" is harmless.
+    bomb = s["items"]["bomb"]
+    assert kid.post("/api/shop/use", json={"item": "bomb", "id": "old"}).json["items"]["bomb"] == bomb
+    assert kid.post("/api/shop/use", json={"item": "bomb", "id": bomb}).json["items"]["bomb"] is None
+    assert kid.post("/api/shop/use", json={"item": "bomb", "id": bomb}).status_code == 200
+
+    # Parents set the prices.
+    adult.put(f"/api/students/{st['id']}/settings", json={"reward_game": {"prices": {"time": 5, "bomb": 0}}})
+    assert kid.get("/api/shop").json["prices"] == {"bomb": 50, "shield": 60, "time": 5}
+    assert app.test_client().get("/api/shop").status_code == 401
+
+
 def test_socket_push(app, adult):
     st = _student(adult)
     d = adult.get(f"/api/quest/students/{st['id']}").json

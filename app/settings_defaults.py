@@ -15,7 +15,8 @@ DEFAULT_SETTINGS = {
     "test_only": False,  # pure test: 寫 only, no 看/描, no faint outline (hints follow hint_after_misses)
     "sound": True,
     # 測驗 Test screen: a Bubble Blaster round after every `every` correct (3 stars, first try or after Again) · 0 = off
-    "reward_game": {"every": 3, "seconds": 90},
+    # prices: Bubble Blaster shop, in Homework Quest rings (bought at the start of a test, see api/shop.py)
+    "reward_game": {"every": 3, "seconds": 90, "prices": {"bomb": 50, "shield": 60, "time": 80}},
     "handedness": "right",  # right: boards left, coach right · left: mirrored
     # English spelling (one Scribble box per letter). hint_after_misses also applies per letter.
     "spelling": {
@@ -70,6 +71,10 @@ def merge_settings(base: dict | None, update: dict | None = None) -> dict:
             out["reward_game"]["every"] = rg["every"]
         if _is_int(rg.get("seconds")) and 30 <= rg["seconds"] <= 600:
             out["reward_game"]["seconds"] = rg["seconds"]
+        pr = rg.get("prices") or {}
+        for k in ("bomb", "shield", "time"):
+            if _is_int(pr.get(k)) and 1 <= pr[k] <= 10000:
+                out["reward_game"]["prices"][k] = pr[k]
         if src.get("handedness") in ("right", "left"):
             out["handedness"] = src["handedness"]
         sp = src.get("spelling") or {}

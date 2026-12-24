@@ -57,6 +57,22 @@ def rotate_strokes(data: dict, angles: dict[int, float]) -> dict:
     return new
 
 
+def reorder_strokes(data: dict, order: list[int]) -> dict:
+    """A copy of `data` with its strokes in a new order. `order` lists the standard (1-based) stroke
+    numbers in the order the textbook writes them, e.g. [1, 3, 2, 4] for 升 (撇 撇 橫 豎). Outlines,
+    medians and the radical's stroke indexes move together."""
+    n = len(data["strokes"])
+    if sorted(order) != list(range(1, n + 1)):
+        raise ValueError(f"--order must list each of the {n} strokes once (1..{n})")
+    new = copy.deepcopy(data)
+    new["strokes"] = [data["strokes"][k - 1] for k in order]
+    new["medians"] = [data["medians"][k - 1] for k in order]
+    if "radStrokes" in data:
+        pos = {k - 1: i for i, k in enumerate(order)}  # old index -> new index
+        new["radStrokes"] = sorted(pos[i] for i in data["radStrokes"])
+    return new
+
+
 def preview_svg(before: dict, after: dict, changed: set[int], label: str = "") -> str:
     """Side-by-side SVG (before | after), changed strokes in orange, medians as thin lines."""
     def glyph(d, dx):

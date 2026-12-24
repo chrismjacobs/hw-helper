@@ -427,3 +427,37 @@ Newest last. See CLAUDE.md for the original brief.
   `bubble-blaster.html`: no Google Fonts, best score in localStorage, `?seconds=` time limit, posts
   `{source: 'bubble-blaster', type: 'done'}` to the app. Precached; `/games/` is kept out of the
   service worker's navigation fallback so the iframe gets the game, not the app shell.
+
+## 2026-12-21 — 第十一課 幸福湯圓; stroke-order check against the textbook
+
+- **Set "第十一課 幸福湯圓"** (unit 11): 18 生字 in card order (p.106), one blue word each. 米 and 團 share
+  糯米團. 粉 has two blue words (芝麻粉, 南瓜粉), so 粉 takes 芝麻粉 and 南 takes 南瓜粉. 變成 is blue
+  but 變 is not a 生字. The diary heading (十二月二十一日 星期日 天氣) is not part of the 課文 paragraphs.
+  Readings follow the book: 和 ㄏㄢˋ (我和妹妹, 和芝麻) and ㄏㄨㄛˋ (和在一起), 一個個 ㄧˊ ㄍㄜˋ, 哇 ㄨㄚ.
+- **English story** "Unit 11 Happy Rice Balls": one spelling word per 生字 (13 core, 5 challenge).
+- **Stroke check:** each character's data is drawn with numbered stroke starts (overrides first) and
+  compared with the card's numbers and stroke counts. Two differ:
+  - **升:** the textbook order is 撇 撇 橫 豎 and the data's is 撇 橫 撇 豎. This is fixed with the new
+    `flask strokes adjust CHAR --order 1,3,2,4`, which reorders outlines, medians and `radStrokes`
+    together. `flask strokes reset 升` undoes it.
+  - **陽:** the left 阝 is 3 strokes in Taiwan and 2 in the data, as for 隨. There is a notice in
+    `TAIWAN_NOTICES` (splitting a stroke needs hand-drawn outlines).
+
+## 2026-12-24 — Bubble Blaster shop: helpers bought with Homework Quest rings
+
+- **Items:** 💣 bomb (every bubble pops; small ones leave their prizes, big ones split), 🛡 force field
+  (7 s: the rocket smashes through bubbles instead of losing a life), ⏱ +30 seconds of round time.
+  Their random drops in the game are switched off (`false&&` in the drop code) so they only come from
+  the shop for now.
+- **Buying:** on the 測驗 Test start screen only, online only (the server checks the ring balance).
+  Default prices 50 / 60 / 80 rings, set per child under `reward_game.prices`. A purchase goes through
+  `quest.service.use_rings`, so it shows in the parent's ring log as "Bubble Blaster: …".
+- **Holding:** at most one of each, kept in `quest_profiles.shop_items` (item → purchase id) until used,
+  so an unused item carries over to the next test. The device keeps a copy so items work offline.
+- **Using:** a round's game gets `?items=bomb,shield,time` and shows a 64 px button for each at the top
+  right of the play area (the rocket can't fly that high). Each works once per round and posts
+  `{type: 'used', item}`. The app removes it at once and queues `{item, id}` for `POST /api/shop/use`.
+  The server clears an item only if `id` matches the purchase it holds, so a late or repeated send
+  can't wipe a newer purchase.
+- The service worker now ignores the game's `seconds` and `items` query parameters, so the precached
+  game page also opens offline with them.

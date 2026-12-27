@@ -78,8 +78,12 @@ s.reward_game.prices = { bomb: 50, shield: 60, time: 80, ...(s.reward_game.price
     <fieldset>
       <legend>Test mode 測驗</legend>
       <label class="check"><input v-model="s.test_only" type="checkbox"> <span><b>Pure test:</b> only 寫 from memory. 看 Watch, 描 Trace and the faint outline are turned off. The stroke hint (below, under Accuracy) still flashes after the set number of misses, so your child can't get stuck; set it to 0 for no help at all.</span></label>
-      <label>📝 測驗 Test screen: a Bubble Blaster game after every this many correct answers (3 stars, at the first try or after Again; 0 = no game)
-        <input v-model.number="s.reward_game.every" type="number" min="0" max="20">
+      <label>📝 測驗 Test screen: how often a Bubble Blaster game comes (correct = 3 stars, at the first try or after Again). Each set gives the game in its first 3 tests of 單字, of 詞語 (or of English spelling); those 3 go Gentle → Normal → Strict for Chinese strokes.
+        <select v-model.number="s.reward_game.every">
+          <option :value="0">No game</option>
+          <option v-for="n in [2, 3, 4, 5, 6]" :key="n" :value="n">After every {{ n }} correct answers</option>
+          <option v-if="![0, 2, 3, 4, 5, 6].includes(s.reward_game.every)" :value="s.reward_game.every">After every {{ s.reward_game.every }} correct answers</option>
+        </select>
       </label>
       <label>Game length in seconds
         <input v-model.number="s.reward_game.seconds" type="number" min="30" max="600" step="15" :disabled="!s.reward_game.every">

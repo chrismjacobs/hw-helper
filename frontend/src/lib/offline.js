@@ -156,7 +156,9 @@ export async function sync() {
   }
 }
 
-export async function recordAttempt({ targetType, targetId, mode, mistakes, stars, durationMs }) {
+// settings: what the screen really used, when it differs from the parent's (e.g. the Test level).
+export async function recordAttempt({ targetType, targetId, mode, mistakes, stars, durationMs, settings }) {
+  const used = settings || offline.bundle?.settings
   const attempt = {
     id: uuid(),
     target_type: targetType,
@@ -165,7 +167,7 @@ export async function recordAttempt({ targetType, targetId, mode, mistakes, star
     mistakes,
     stars,
     duration_ms: Math.round(durationMs),
-    settings_snapshot: offline.bundle ? JSON.parse(JSON.stringify(offline.bundle.settings)) : null,
+    settings_snapshot: used ? JSON.parse(JSON.stringify(used)) : null,
     client_created_at: new Date().toISOString(),
   }
   await idb.outboxAdd(attempt)

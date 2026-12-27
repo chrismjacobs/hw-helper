@@ -24,10 +24,14 @@ const props = defineProps({ setId: { type: String, required: true } })
 const router = useRouter()
 
 const set = computed(() => offline.bundle?.sets.find((s) => String(s.id) === props.setId))
-// Always a real test: no faint outline. Stroke hints still follow hint_after_misses.
+// Always a real test: no faint outline. Stroke hints still follow hint_after_misses. Chinese stroke
+// accuracy gets stricter with each finished test of the set (see `level`); English is unchanged.
 const settings = computed(() => {
   const s = offline.bundle?.settings
-  return s && { ...s, write_mode: { ...s.write_mode, faint_outline: false } }
+  if (!s) return s
+  const out = { ...s, write_mode: { ...s.write_mode, faint_outline: false } }
+  if (!isEn.value && runLevel.value && phase.value !== 'setup') out.strictness = runLevel.value
+  return out
 })
 // English sets: spelling words, one Scribble box per letter (as in 拼 Spell).
 const isEn = computed(() => set.value?.lang === 'en')
@@ -55,6 +59,55 @@ const prefs = JSON.parse(localStorage.getItem(PREF) || '{}')
 const kind = ref(prefs.kind === 'word' ? 'word' : 'char')
 const shuffleOn = ref(prefs.shuffle !== false)
 const phase = ref('setup') // setup | run | done
+
+// --- levels -------------------------------------------------------------------------------------
+// Each set has a track per kind: 單字, 詞語 (Chinese) or the spelling words (English). A track is 3
+// tests, always starting easy whatever the parent's strictness setting: Level 1 Gentle, 2 Normal,
+// 3 Strict (Chinese stroke accuracy; English spelling is the same at every level). Each of those 3
+// tests comes with Bubble Blaster rounds; once the track is done the set can still be tested, at
+// Strict, but without the game. A test counts when a full run reaches the results; "test the
+// missed ones" belongs to the test it follows (same level and game) and does not count.
+// Records live on this device (localStorage testRecords).
+const LEVELS = ['gentle', 'normal', 'test']
+const LEVEL_NAMES = { gentle: 'Gentle 寬鬆', normal: 'Normal 普通', test: 'Strict 嚴格' }
+const REC = 'testRecords' // 'setId:char' → [{ right, total, at }] one per level done
+function loadRecords() {
+  const recs = JSON.parse(localStorage.getItem(REC) || '{}')
+  // Earlier version kept only a count per track: those tests are done, scores unknown.
+  const old = JSON.parse(localStorage.getItem('testLevels') || 'null')
+  if (old) {
+    for (const [k, n] of Object.entries(old)) {
+      if (!recs[k]) recs[k] = Array.from({ length: Math.min(n, 3) }, () => ({ right: null, total: null, at: null }))
+    }
+    localStorage.setItem(REC, JSON.stringify(recs))
+    localStorage.removeItem('testLevels')
+  }
+  return recs
+}
+const records = ref(loadRecords())
+const trackKey = (k) => `${props.setId}:${k}`
+const tracks = computed(() => (isEn.value ? [{ k: 'en', name: 'Spelling 拼字' }]
+  : [{ k: 'char', name: '單字 Characters' }, { k: 'word', name: '詞語 Words' }]))
+const curTrack = computed(() => (isEn.value ? 'en' : kind.value))
+const doneOf = (k) => (records.value[trackKey(k)] || []).length
+const levelIndex = computed(() => Math.min(doneOf(curTrack.value), LEVELS.length - 1))
+const level = computed(() => LEVELS[levelIndex.value])
+const trackDone = computed(() => doneOf(curTrack.value) >= LEVELS.length)
+const levelNo = (lv) => LEVELS.indexOf(lv) + 1
+const runLevel = ref(null) // fixed for a run (and its "missed ones" retest)
+const runGame = ref(false) // this run comes with Bubble Blaster rounds
+const runTrack = ref('')
+let fullRun = false
+function recordTest(right, total) {
+  const k = trackKey(runTrack.value)
+  const list = records.value[k] || []
+  if (list.length >= LEVELS.length) return
+  records.value = { ...records.value, [k]: [...list, { right, total, at: new Date().toISOString() }] }
+  localStorage.setItem(REC, JSON.stringify(records.value))
+}
+const gameEvery = computed(() => (runGame.value ? reward.value.every : 0))
+const recOf = (k) => records.value[trackKey(k)] || []
+const stepName = (i) => (isEn.value ? `Test ${i + 1}` : LEVEL_NAMES[LEVELS[i]])
 
 const allTargets = computed(() => {
   const items = set.value?.items || []
@@ -104,8 +157,14 @@ const boxSize = computed(() => {
   return Math.max(56, Math.min(110, Math.floor((Math.min(window.innerWidth, 1100) - 80) / n) - 12))
 })
 
-function begin(list) {
+function begin(list, retest = false) {
   localStorage.setItem(PREF, JSON.stringify({ kind: kind.value, shuffle: shuffleOn.value }))
+  fullRun = !retest
+  if (!retest || !runLevel.value) {
+    runLevel.value = level.value
+    runTrack.value = curTrack.value
+    runGame.value = reward.value.every > 0 && !trackDone.value
+  }
   queue.value = shuffleOn.value ? shuffled(list) : [...list]
   pos.value = 0
   results.value = {}
@@ -212,13 +271,14 @@ async function settle(t, stars, mistakes, mode) {
     // Again is only offered while it is not correct yet).
     correctCount.value += 1
     say(attempt.value === 0 ? 'Correct! 答對了！ 太棒了！' : 'You got it this time! 這次寫對了！')
-    if (reward.value.every > 0 && correctCount.value % reward.value.every === 0) gameReady.value = true
+    if (gameEvery.value > 0 && correctCount.value % gameEvery.value === 0) gameReady.value = true
   } else {
     say(`${mistakes} slip${mistakes === 1 ? '' : 's'}. Tap ↺ Again to practise it, or Next. 按「↺ Again」再寫一次。`, true)
   }
   snd.fanfare()
   attempt.value += 1
-  await recordAttempt({ targetType: t.type, targetId: t.id, mode, mistakes, stars, durationMs: performance.now() - started })
+  await recordAttempt({ targetType: t.type, targetId: t.id, mode, mistakes, stars, durationMs: performance.now() - started,
+    settings: settings.value })
 }
 
 function again() {
@@ -236,7 +296,16 @@ function next() {
   board.value?.cancel()
   // Skipped without finishing: counts as missed.
   if (cur.value && !results.value[curKey.value]) results.value[curKey.value] = { first: 0, best: 0, target: cur.value }
-  if (pos.value >= queue.value.length - 1) { phase.value = 'done'; snd.fanfare(); return }
+  if (pos.value >= queue.value.length - 1) {
+    if (fullRun) {
+      const vals = Object.values(results.value) // skipped ones are in as missed (above)
+      recordTest(vals.filter((r) => r.first === 3).length, vals.length)
+    }
+    fullRun = false
+    phase.value = 'done'
+    snd.fanfare()
+    return
+  }
   pos.value += 1
   startTarget()
 }
@@ -272,8 +341,9 @@ onMounted(() => {
         <h1 class="zh">📝 測驗 · {{ set.title }}</h1>
       </div>
       <div v-if="phase === 'run'" class="score" aria-live="polite">
+        <span v-if="!isEn && runLevel" class="lv zh" :data-lv="runLevel">Lv {{ levelNo(runLevel) }}</span>
         {{ pos + 1 }} / {{ queue.length }} · ✔ {{ correctCount }}
-        <span v-if="reward.every" class="till">🎮 {{ reward.every - (correctCount % reward.every) }}</span>
+        <span v-if="gameEvery" class="till">🎮 {{ gameEvery - (correctCount % gameEvery) }}</span>
       </div>
     </header>
 
@@ -284,10 +354,34 @@ onMounted(() => {
         <button class="tab" :aria-pressed="kind === 'char'" @click="kind = 'char'">單字 Characters</button>
         <button class="tab" :aria-pressed="kind === 'word'" @click="kind = 'word'">詞語 Words</button>
       </div>
+      <div class="record" aria-label="Tests done 測驗紀錄">
+        <div v-for="t in tracks" :key="t.k" class="track" :class="{ cur: t.k === curTrack }">
+          <span class="tname zh">{{ t.name }}</span>
+          <div class="steps">
+            <span v-for="(lv, i) in LEVELS" :key="lv" class="step zh" :data-lv="isEn ? 'en' : lv"
+                  :class="{ done: recOf(t.k)[i], next: i === recOf(t.k).length }">
+              <b>{{ recOf(t.k)[i] ? '✔' : i + 1 }}</b>
+              <small>{{ stepName(i) }}</small>
+              <small v-if="recOf(t.k)[i]?.total" class="sc">{{ recOf(t.k)[i].right }}/{{ recOf(t.k)[i].total }}</small>
+            </span>
+            <span class="trophy" :class="{ won: recOf(t.k).length >= 3 }" aria-hidden="true">🏆</span>
+          </div>
+        </div>
+      </div>
+      <p v-if="trackDone" class="level zh" data-lv="done">
+        <b>All 3 tests done! 三關都完成了！🏆</b>
+        <span class="muted">You can test yourself again (Strict), but Bubble Blaster is finished for this {{ isEn ? 'set' : 'one' }}. 還可以再考，但沒有遊戲了。</span>
+      </p>
+      <p v-else class="level zh" :data-lv="isEn ? 'en' : level">
+        <b>{{ isEn ? `Test ${levelIndex + 1} of 3 第${levelIndex + 1}關` : `Level ${levelNo(level)} 第${levelNo(level)}關 · ${LEVEL_NAMES[level]}` }}</b>
+        <span class="muted">{{ isEn ? 'Three tests with Bubble Blaster for each set. 每課有三次遊戲測驗。'
+          : level === 'test' ? 'Strokes must be neat, like a real test. 筆畫要寫工整！'
+          : 'Each test gets a little stricter. 每次測驗都會嚴格一點。' }}</span>
+      </p>
       <label class="check"><input v-model="shuffleOn" type="checkbox"> 🔀 Random order 隨機順序</label>
       <p class="muted">{{ allTargets.length }} {{ isEn ? 'spelling words 個英文單字' : kind === 'char' ? 'characters 個字' : 'words 個詞語' }}
-        <template v-if="reward.every"> · 🎮 Bubble Blaster after every {{ reward.every }} correct!</template></p>
-      <section v-if="reward.every" class="shop" aria-label="Bubble Blaster shop">
+        <template v-if="reward.every && !trackDone"> · 🎮 Bubble Blaster after every {{ reward.every }} correct!</template></p>
+      <section v-if="reward.every && !trackDone" class="shop" aria-label="Bubble Blaster shop">
         <h3 class="zh">🛒 Bubble Blaster shop 商店
           <span class="rings" title="Golden rings 金環"><span class="ring" aria-hidden="true"></span>{{ shop.rings ?? '–' }}</span></h3>
         <div class="shelf">
@@ -380,6 +474,9 @@ onMounted(() => {
     <section v-else-if="phase === 'done'" class="card done">
       <h2 class="zh">{{ firstRight === list.length ? '全對！太棒了！ All correct!' : '完成了！ Finished!' }}</h2>
       <p class="big-score">✔ {{ firstRight }} / {{ list.length }} <span class="muted">right at the first try 第一次就寫對</span></p>
+      <p v-if="trackDone && runGame" class="muted zh">🏆 All 3 tests done for {{ isEn ? 'this set' : kind === 'char' ? '單字' : '詞語' }}! 三關都完成了！</p>
+      <p v-else-if="runGame && !isEn" class="muted zh">Level {{ levelNo(runLevel) }} · {{ LEVEL_NAMES[runLevel] }} ✔
+        → next test: Level {{ levelNo(level) }} · {{ LEVEL_NAMES[level] }} 下次更嚴格！</p>
       <template v-if="missed.length">
         <h3 class="zh">再練習 Practise these</h3>
         <div class="missed zh">
@@ -390,7 +487,7 @@ onMounted(() => {
         </div>
       </template>
       <div class="row">
-        <button v-if="missed.length" class="pill primary" @click="begin(missed.map((r) => r.target))">↺ Test the missed ones 再考錯的</button>
+        <button v-if="missed.length" class="pill primary" @click="begin(missed.map((r) => r.target), true)">↺ Test the missed ones 再考錯的</button>
         <button class="pill" @click="phase = 'setup'">New test 再考一次</button>
         <router-link :to="isEn ? `/spell/${set.id}` : `/practice/${set.id}`" class="pill">✏️ Practice 練習</router-link>
         <router-link to="/" class="pill">Home</router-link>
@@ -458,6 +555,32 @@ main.en { display: flex; flex-direction: column; gap: 18px; max-width: 1200px }
 .meaning { font-size: 28px; color: var(--soft) }
 .ans.en { font: 600 30px/1.2 Fredoka, system-ui, sans-serif; color: var(--red) }
 .small { font-size: 14px; text-align: center }
+.level { margin: 0; display: flex; flex-direction: column; gap: 2px; padding: 8px 18px; border-radius: 14px; background: var(--card); border-left: 6px solid #7dbf5a }
+.level b { font-size: 20px }
+.level[data-lv=normal] { border-left-color: #f2b705 }
+.level[data-lv=test] { border-left-color: var(--red) }
+.level[data-lv=done] { border-left-color: #f2b705 }
+.level[data-lv=en] { border-left-color: var(--green) }
+.record { display: flex; flex-direction: column; gap: 8px; width: 100% }
+.track { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; background: var(--card); border-radius: 16px; padding: 8px 12px; border: 2px solid transparent; opacity: .75 }
+.track.cur { border-color: var(--line); opacity: 1 }
+.tname { font-weight: 700; font-size: 18px }
+.steps { display: flex; align-items: center; gap: 8px }
+.step { display: flex; flex-direction: column; align-items: center; min-width: 76px; padding: 4px 6px; border-radius: 12px; border: 2px dashed var(--line); line-height: 1.15 }
+.step b { font-size: 20px; color: var(--soft) }
+.step small { font-size: 12px; color: var(--soft) }
+.step .sc { font-weight: 700 }
+.step.next { border-style: solid; border-color: var(--star) }
+.step.done { border-style: solid; color: #fff }
+.step.done b, .step.done small { color: #fff }
+.step.done[data-lv=gentle], .step.done[data-lv=en] { background: #7dbf5a; border-color: #7dbf5a }
+.step.done[data-lv=normal] { background: #d99a00; border-color: #d99a00 }
+.step.done[data-lv=test] { background: var(--red); border-color: var(--red) }
+.trophy { font-size: 28px; filter: grayscale(1); opacity: .3 }
+.trophy.won { filter: none; opacity: 1 }
+.lv { font-size: 14px; font-weight: 700; color: #fff; background: #7dbf5a; border-radius: 99px; padding: 2px 10px }
+.lv[data-lv=normal] { background: #d99a00 }
+.lv[data-lv=test] { background: var(--red) }
 .shop { width: 100%; background: var(--card); border-radius: 18px; padding: 14px 16px; box-shadow: 0 2px 0 var(--line) }
 .shop h3 { margin: 0 0 10px; display: flex; justify-content: center; align-items: center; gap: 14px; flex-wrap: wrap }
 .rings { display: inline-flex; align-items: center; font-weight: 700; color: #b8860b }

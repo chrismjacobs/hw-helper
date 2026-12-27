@@ -461,3 +461,29 @@ Newest last. See CLAUDE.md for the original brief.
   can't wipe a newer purchase.
 - The service worker now ignores the game's `seconds` and `items` query parameters, so the precached
   game page also opens offline with them.
+
+## 2026-12-26 — Test level: Chinese stroke accuracy gets stricter with each test of a set
+
+- 1st finished test of a set is **Gentle** (leniency 1.3), the 2nd **Normal** (1.0), and the 3rd and
+  later **Test** (0.75). Counted separately for 單字 and 詞語. It is never looser than the child's own
+  `strictness` setting, so a parent who picked Test gets Test every time.
+- A test counts when a full run reaches the results. "Test the missed ones" uses the level of the test
+  it follows and does not count. The count is kept on the device (localStorage `testLevels`).
+- The attempt's `settings_snapshot` records the strictness actually used.
+- English spelling tests are unchanged (stroke accuracy does not apply).
+
+## 2026-12-27 — Test tracks: 3 tests with Bubble Blaster per set and kind (replaces 2026-12-26)
+
+- Each set has a **track** per kind: 單字 and 詞語 for Chinese, the spelling words for English. A track
+  is **3 tests**: Level 1 Gentle, 2 Normal, 3 Strict for Chinese stroke accuracy, **always starting at
+  Gentle whatever the parent's strictness setting**. English spelling is the same at every level.
+- Those 3 tests come with Bubble Blaster rounds (and the shop). After the 3rd, the set can still be
+  tested (Strict for Chinese) but **without the game**.
+- A test counts when a full run reaches the results, whatever the score; skipped answers count as
+  missed. "Test the missed ones" belongs to the test before it (same level, still with the game).
+- **Record:** the start screen shows both tracks with 3 steps each (✔, colour by level, score
+  right/total) and a 🏆 when all 3 are done. Kept on the device in localStorage `testRecords`
+  (`'setId:char'` → `[{right, total, at}]`). Counts from the 2026-12-26 version are carried over as
+  done tests without scores.
+- How often the game comes (`reward_game.every`) is now a choice list in parent settings: no game,
+  or every 2–6 correct answers.
